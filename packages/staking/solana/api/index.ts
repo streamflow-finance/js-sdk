@@ -14,3 +14,9 @@ export type {
   StakePoolInput,
   StakePoolRef,
 } from "./types.js";
+export { createContinuousStakePool } from "./create-continuous-stake-pool.js";
+export type {
+  IContinuousStakePoolInstructionGroups,
+  ICreateContinuousStakePoolParams,
+  IFundDelegateSchedule,
+} from "./create-continuous-stake-pool.js";
