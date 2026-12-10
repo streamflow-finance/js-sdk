@@ -45,6 +45,19 @@ npm i -s @streamflow/common @streamflow/distributor
 yarn add @streamflow/common @streamflow/distributor
 ```
 
+## Agent skills
+
+Skills for AI coding agents live in [`skills/`](./skills):
+- `stream-creation` - create token locks and vesting streams in code with `@streamflow/stream`, including unsigned transactions for an external wallet;
+- `token-lock-link` - build an app.streamflow.finance link that a user opens to review and sign a token lock with their own wallet.
+
+```bash
+# install from this repository
+npx skills add streamflow-finance/js-sdk
+# or, in a project that already depends on @streamflow/stream
+npx skills sync
+```
+
 ## Environments
 For web browser runtimes polyfills might be required. SDKs use `node:` prefixed modules, for instance: `node:crypto`. However, transitive 3rd parties might use non-prefixed modules so both ways of importing should be polyfilled.
 

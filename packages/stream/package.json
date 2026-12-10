@@ -56,7 +56,8 @@
   },
   "scripts": {
     "copyIdls": "mkdir -p dist/esm/solana/descriptor/idl && cp solana/descriptor/idl/*.json dist/esm/solana/descriptor/idl/",
-    "build": "rm -rf dist && tsup && pnpm copyIdls",
+    "copySkills": "mkdir -p dist/skills && cp -R ../../skills/. dist/skills/",
+    "build": "rm -rf dist && tsup && pnpm copyIdls && pnpm copySkills",
     "dev": "pnpm copyIdls && tsup --watch",
     "tsc:lint": "tsc --noEmit",
     "pack": "pnpm build && pnpm pack",

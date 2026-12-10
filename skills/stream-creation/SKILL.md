@@ -110,6 +110,30 @@ const data: ICreateMultipleLinearStreamData = buildVestingBatchParams({ ... });
 
 Source: `packages/stream/solana/api/create-lock.ts`, `create-vesting.ts`, `create-lock-batch.ts`, `create-vesting-batch.ts`
 
+## Unsigned transactions (no wallet in the agent)
+
+Every `solana/api/` function takes `Invoker = Keypair | SignerWalletAdapter | { publicKey: PublicKey }`, so `{ publicKey }` alone builds instructions. Nothing is signed before `sign()`.
+
+- `createLock` returns `{ instructions, signers, metadata, metadataPubKey }`. By default `metadata` is a fresh `Keypair` listed in `signers`; it must sign too.
+- No extra signer: `create({ ...buildLockParams(p), nonce }, invoker, env)` makes the metadata account a PDA (`deriveStreamMetadataPDA(programId, mint, sender, nonce)`). `ICreateLockParams` has no `nonce`. Use a nonce unused for that mint and sender.
+- `buildTransaction(instructions, { feePayer }, env)` returns `{ transaction, blockhashWithExpiryBlockHeight, context }`; `transaction` is an unsigned `VersionedTransaction`. It throws without `feePayer`.
+- `sign(transaction, signers)` applies `Keypair` signatures and calls `signTransaction` on wallet adapters; `{ publicKey }` entries are skipped.
+
+```ts
+const sender = new PublicKey(senderAddress);
+const env = { rpcUrl, cluster: ICluster.Mainnet, programId: new PublicKey(PROGRAM_ID[ICluster.Mainnet]) };
+const { instructions, signers = [] } = await createLock(
+  { recipient, tokenId: mint, amount: getBN(1500, decimals), unlockDate, name: "Team Lock" },
+  { publicKey: sender },
+  env,
+);
+const { transaction } = await buildTransaction(instructions, { feePayer: sender }, env);
+await sign(transaction, signers); // metadata keypair; sender signature slot stays empty
+const base64 = Buffer.from(transaction.serialize()).toString("base64"); // hand to the external wallet
+```
+
+The blockhash expires after `blockhashWithExpiryBlockHeight.lastValidBlockHeight` (about a minute). The wallet must sign and send soon after building; rebuild if it expires.
+
 ## Advanced: protocol-level patterns
 
 Why the defaults are what they are, `isTokenLock()` classification criteria, initial allocation internals, and dynamic/price-triggered stream differences: [assets/advanced.md](./assets/advanced.md)
