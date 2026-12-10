@@ -13,6 +13,7 @@ import {
   CONFIG_PREFIX,
   FEE_VALUE_PREFIX,
   FUND_DELEGATE_PREFIX,
+  RENT_SPONSOR_PREFIX,
 } from "../constants.js";
 
 export const deriveStakePoolPDA = (
@@ -80,4 +81,8 @@ export const deriveFeeValuePDA = (programId: PublicKey, target: PublicKey): Publ
 
 export const deriveFundDelegatePDA = (programId: PublicKey, rewardPool: PublicKey): PublicKey => {
   return PublicKey.findProgramAddressSync([FUND_DELEGATE_PREFIX, rewardPool.toBuffer()], programId)[0];
+};
+
+export const deriveRentSponsorPDA = (programId: PublicKey): PublicKey => {
+  return PublicKey.findProgramAddressSync([RENT_SPONSOR_PREFIX], programId)[0];
 };

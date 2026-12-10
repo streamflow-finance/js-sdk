@@ -10,3 +10,10 @@ export type {
   InstructionGroupsResult,
   Invoker,
 } from "./types.js";
+export { createContinuousStakePool } from "./create-continuous-stake-pool.js";
+export type {
+  IContinuousStakePoolInstructionGroups,
+  ICreateContinuousStakePoolParams,
+  IFundDelegateSchedule,
+  StakingInvoker,
+} from "./create-continuous-stake-pool.js";

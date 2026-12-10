@@ -6,6 +6,7 @@ import {
   Connection,
   type ConnectionConfig,
   PublicKey,
+  SystemProgram,
   type TransactionInstruction,
 } from "@solana/web3.js";
 import { ContractError, ICluster, type ITransactionResult, invariant } from "@streamflow/common";
@@ -17,6 +18,7 @@ import {
   pk,
   prepareBaseInstructions,
   prepareTransaction,
+  prepareWrappedAccount,
   signAndExecuteTransaction,
   unwrapExecutionParams,
 } from "@streamflow/common";
@@ -47,16 +49,20 @@ import {
   deriveConfigPDA,
   deriveFeeValuePDA,
   deriveFundDelegatePDA,
+  deriveRentSponsorPDA,
   deriveRewardPoolPDA,
   deriveRewardVaultPDA,
   deriveStakeEntryPDA,
+  deriveStakeMintPDA,
   deriveStakePoolPDA,
+  deriveStakeVaultPDA,
 } from "./lib/derive-accounts.js";
 import type {
   ClaimRewardPoolArgs,
   ClawbackRewardPoolArgs,
   CloseRewardEntryArgs,
   CloseStakeEntryArgs,
+  CreateDynamicRewardPoolArgs,
   CreateFundDelegateArgs,
   CreateFundDelegatePrepareResult,
   CreateFundDelegateResult,
@@ -70,6 +76,7 @@ import type {
   IInteractWithAurhorityExt,
   RewardEntry,
   RewardPool,
+  SeedStakeArgs,
   StakeAndCreateEntriesArgs,
   StakeArgs,
   StakeEntry,
@@ -383,6 +390,68 @@ export class SolanaStakingClient {
     return { ixs: [instruction] };
   }
 
+  /**
+   * Builds a stake instruction from derived PDAs and explicit accounts instead of resolving
+   * them from the stake pool account. Use it when the stake pool does not exist on-chain yet,
+   * e.g. a seed stake created in the same batch as the pool.
+   */
+  async prepareSeedStakeInstructions(
+    {
+      stakePool,
+      stakePoolMint,
+      nonce,
+      amount,
+      duration,
+      tokenProgramId = TOKEN_PROGRAM_ID,
+      isNative = false,
+    }: SeedStakeArgs,
+    extParams: IInteractExt,
+  ): Promise<{
+    ixs: TransactionInstruction[];
+  }> {
+    const { stakePoolProgram } = this.programs;
+    const authority = extParams.invoker.publicKey;
+    invariant(authority, "Undefined invoker publicKey");
+    const stakePoolPk = pk(stakePool);
+    const stakePoolMintPk = pk(stakePoolMint);
+    const tokenProgramPk = pk(tokenProgramId);
+    const stakeMint = deriveStakeMintPDA(stakePoolProgram.programId, stakePoolPk);
+    const ixs = await checkOrCreateAtaBatch(
+      this.connection,
+      [authority],
+      stakePoolMintPk,
+      extParams.invoker,
+      tokenProgramPk,
+    );
+    ixs.push(
+      ...(await checkOrCreateAtaBatch(this.connection, [authority], stakeMint, extParams.invoker, tokenProgramPk)),
+    );
+    if (isNative) {
+      ixs.push(...(await prepareWrappedAccount(this.connection, authority, amount)));
+    }
+    ixs.push(
+      await stakePoolProgram.methods
+        .stake(nonce, amount, duration)
+        .accountsPartial({
+          stakePool: stakePoolPk,
+          stakeEntry: deriveStakeEntryPDA(stakePoolProgram.programId, stakePoolPk, authority, nonce),
+          from: getAssociatedTokenAddressSync(stakePoolMintPk, authority, true, tokenProgramPk),
+          vault: deriveStakeVaultPDA(stakePoolProgram.programId, stakePoolPk),
+          to: getAssociatedTokenAddressSync(stakeMint, authority, true, tokenProgramPk),
+          payer: authority,
+          authority,
+          mint: stakePoolMintPk,
+          stakeMint,
+          rentSponsor: deriveRentSponsorPDA(stakePoolProgram.programId),
+          tokenProgram: tokenProgramPk,
+          systemProgram: SystemProgram.programId,
+        })
+        .instruction(),
+    );
+
+    return { ixs };
+  }
+
   async unstake(data: UnstakeArgs, extParams: IInteractExt): Promise<ITransactionResult> {
     const { ixs } = await this.prepareUnstakeInstructions(data, extParams);
     const { signature } = await this.execute(ixs, extParams);
@@ -574,6 +643,37 @@ export class SolanaStakingClient {
       .instruction();
 
     const rewardPoolKey = deriveRewardPoolPDA(rewardPoolProgram.programId, pk(stakePool), pk(rewardMint), nonce);
+
+    return { publicKey: rewardPoolKey, ixs: [instruction] };
+  }
+
+  async prepareCreateDynamicRewardPoolInstructions(
+    {
+      stakePool,
+      rewardMint,
+      nonce,
+      permissionless = false,
+      claimPeriod = new BN(0),
+      claimStartTs = new BN(0),
+      tokenProgramId = TOKEN_PROGRAM_ID,
+    }: CreateDynamicRewardPoolArgs,
+    extParams: IInteractExt,
+  ) {
+    const { rewardPoolDynamicProgram } = this.programs;
+    const creator = extParams.invoker.publicKey;
+    invariant(creator, "Undefined invoker publicKey");
+    const instruction = await rewardPoolDynamicProgram.methods
+      .createPool(nonce, permissionless, claimPeriod, claimStartTs)
+      .accountsPartial({
+        creator,
+        stakePool,
+        mint: rewardMint,
+        governor: null,
+        tokenProgram: tokenProgramId,
+      })
+      .instruction();
+
+    const rewardPoolKey = deriveRewardPoolPDA(rewardPoolDynamicProgram.programId, pk(stakePool), pk(rewardMint), nonce);
 
     return { publicKey: rewardPoolKey, ixs: [instruction] };
   }
@@ -796,22 +896,24 @@ export class SolanaStakingClient {
   }
 
   async prepareCreateFundDelegateInstructions(
-    { rewardPool, startTs, period, expiryTs, tokenProgramId = TOKEN_PROGRAM_ID }: CreateFundDelegateArgs,
+    { rewardPool, startTs, period, expiryTs, mint, tokenProgramId = TOKEN_PROGRAM_ID }: CreateFundDelegateArgs,
     extParams: IInteractExt,
   ): Promise<CreateFundDelegatePrepareResult> {
     const { rewardPoolDynamicProgram } = this.programs;
     const authority = extParams.invoker.publicKey;
     invariant(authority, "Undefined invoker publicKey");
     const rewardPoolPk = pk(rewardPool);
-    const rewardPoolData = await rewardPoolDynamicProgram.account.rewardPool.fetch(rewardPoolPk);
-    const mint = rewardPoolData.mint;
+    const mintPk =
+      mint !== undefined ? pk(mint) : (await rewardPoolDynamicProgram.account.rewardPool.fetch(rewardPoolPk)).mint;
     const fundDelegate = deriveFundDelegatePDA(rewardPoolDynamicProgram.programId, rewardPoolPk);
-    const tokenAccount = getAssociatedTokenAddressSync(mint, fundDelegate, true, pk(tokenProgramId));
+    const tokenAccount = getAssociatedTokenAddressSync(mintPk, fundDelegate, true, pk(tokenProgramId));
 
     const instruction = await rewardPoolDynamicProgram.methods
       .createFundDelegate(startTs, period, expiryTs)
-      .accounts({
+      .accountsPartial({
         rewardPool: rewardPoolPk,
+        mint: mintPk,
+        authority,
         tokenProgram: tokenProgramId,
       })
       .instruction();

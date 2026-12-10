@@ -23,6 +23,7 @@ export const REWARD_ENTRY_PREFIX = Buffer.from("reward-entry", "utf-8");
 export const CONFIG_PREFIX = Buffer.from("config", "utf-8");
 export const FEE_VALUE_PREFIX = Buffer.from("fee-value", "utf-8");
 export const FUND_DELEGATE_PREFIX = Buffer.from("fund-delegate", "utf-8");
+export const RENT_SPONSOR_PREFIX = Buffer.from("rent-sponsor", "utf-8");
 export const STREAMFLOW_TREASURY_PUBLIC_KEY = new PublicKey("5SEpbdjFK5FxwTvfsGMXVQTD2v4M2c5tyRTxhdsPkgDw");
 export const WORKER_PUBLIC_KEY = new PublicKey("wdrwhnCv4pzW8beKsbPa4S2UDZrXenjg16KJdKSpb5u");
 
