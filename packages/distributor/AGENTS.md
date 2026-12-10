@@ -20,14 +20,16 @@ distributor/
 │   ├── constants.ts                # DISTRIBUTOR_PROGRAM_ID, PARTNER_ORACLE_PROGRAM_ID, FEE_CONFIG_PUBLIC_KEY
 │   ├── fees.ts                     # Fee calculation helpers
 │   ├── fetchAirdropFee.ts          # API-based fee fetching
+│   ├── api/                        # Composable API: tree creation + create/claim/clawback instructions
 │   └── descriptor/                 # Auto-generated Anchor IDLs (merkle_distributor, aligned_distributor)
-└── tsup.config.ts                  # Entries: index, solana/index, 2 descriptor IDLs
+└── tsup.config.ts                  # Entries: index, solana/index, solana/api/index, 2 descriptor IDLs
 ```
 
 ## WHERE TO LOOK
 | Task | File | Notes |
 |------|------|-------|
 | Add airdrop method | `solana/clients/BaseDistributorClient.ts` | Add to base, extend in subclasses |
+| Add composable API function | `solana/api/` | Wraps `prepare*Instructions`, exported via `./solana/api` |
 | Add aligned-specific logic | `solana/clients/SolanaAlignedDistributorClient.ts` | Price oracle, aligned PDA |
 | Add distributor type | `solana/types.ts` | |
 | Modify fee logic | `solana/fees.ts`, `solana/fetchAirdropFee.ts` | |
