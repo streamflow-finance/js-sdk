@@ -19,6 +19,17 @@ export const getBN = (value: number, decimals: number): BN => {
   return resultE.div(new BN(1e9));
 };
 
+/** Anything convertible to a BN amount. */
+export type AmountLike = BN | bigint | number | string;
+
+/** Convert an amount value to a BN. */
+export const toBN = (value: AmountLike): BN => {
+  if (typeof value === "bigint") {
+    return new BN(value.toString());
+  }
+  return new BN(value);
+};
+
 /**
  * Used for token amounts conversion from their Big Number representation to number.
  * Get value in the highest units from BN representation of the same value in the smallest units.
