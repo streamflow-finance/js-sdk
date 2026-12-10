@@ -5,7 +5,7 @@ description: Use when creating or operating Streamflow stake pools and reward po
 
 # Staking
 
-Eight composable functions in `packages/staking/solana/api/`. Two create pools, one funds an existing pool, one claws back rewards, and four run the stake lifecycle.
+These functions are in `packages/staking/solana/api/`.
 
 ```ts
 import BN from "bn.js";
@@ -239,9 +239,7 @@ const { instructions } = await unstake(
 
 ## `updateRewardPool`
 
-`updateRewardPool` stays on `SolanaStakingClient`. It updates a reward pool and sends the transaction. Call `client.updateRewardPool({ stakePool, rewardPool, rewardAmount, rewardPeriod }, { invoker })`. `rewardAmount` and `rewardPeriod` accept `BN` or `null`.
-
-Do not wrap it.
+`updateRewardPool` stays on `SolanaStakingClient`. It updates a reward pool and sends the transaction. Call `client.updateRewardPool({ stakePool, rewardPool, rewardAmount, rewardPeriod }, { invoker })`. `rewardAmount` and `rewardPeriod` accept `BN` or `null`. There is no composable function for that call.
 
 ## Recipes
 

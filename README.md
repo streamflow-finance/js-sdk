@@ -29,9 +29,9 @@ This repo consists of js-sdk to interact with several protocol exposed by stream
 
 ## Recipes
 
-- [Price streams](./skills/price-streams/SKILL.md): create a price lock or a price scaled vesting schedule with `@streamflow/stream`.
-- [Airdrops](./skills/airdrop/SKILL.md): build a merkle tree, create a distributor, claim, and claw back with `@streamflow/distributor`.
-- [Staking](./skills/staking/SKILL.md): create funded or continuous stake pools, then stake, claim rewards, and unstake with `@streamflow/staking`.
+- [Price streams](./skills/price-streams/SKILL.md): a price lock or a price-scaled vesting schedule with `@streamflow/stream`.
+- [Airdrops](./skills/airdrop/SKILL.md): a merkle tree, a distributor, a claim, and a clawback with `@streamflow/distributor`.
+- [Staking](./skills/staking/SKILL.md): a funded or continuous stake pool, then stake, claim, and unstake with `@streamflow/staking`.
 
 ## Installation
 

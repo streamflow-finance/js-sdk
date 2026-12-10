@@ -5,7 +5,7 @@ description: Use when creating a price-gated lock or a price-scaled vesting sche
 
 # Price Streams
 
-Composable wrappers over aligned streams in `packages/stream/solana/api/`. Both functions take `(params, invoker, env)` and return `CreateInstructionResult`. Both call `create()`.
+Both functions are in `packages/stream/solana/api/`. Each takes `(params, invoker, env)`, returns `CreateInstructionResult`, and calls `create()`.
 
 ```ts
 import BN from "bn.js";
@@ -15,14 +15,10 @@ import { createPriceLock, createPriceVesting } from "@streamflow/stream/solana/a
 
 `OracleTypeName` is `"none" | "pyth" | "switchboard" | "test"`. `priceOracle` is an Anchor `Address`, so a string or a `PublicKey`.
 
-## Choose the right function
-
 | Goal | Function |
 |---|---|
-| Tokens stay locked until `unlockDate`, the oracle only gates release | `createPriceLock` |
-| Linear vesting, the oracle scales the released percentage | `createPriceVesting` |
-
-Use `createPriceLock` when the tokens stay locked until `unlockDate` and the oracle price only gates release as a price lock. Use `createPriceVesting` when the schedule is linear vesting and the oracle scales the released percentage between `targetDuration` and `maxDuration`.
+| Tokens stay locked until `unlockDate`, and the oracle only gates release | `createPriceLock` |
+| Linear vesting, and the oracle scales the released percentage between `targetDuration` and `maxDuration` | `createPriceVesting` |
 
 ## `createPriceLock`
 
@@ -136,7 +132,7 @@ Duration rules are the ones `create-vesting.ts` enforces. Pass exactly one of `d
 
 ## Builder variants
 
-Use the builders when you need the raw params object:
+To get the raw params without building instructions, call the builders:
 
 ```ts
 import { buildPriceLockParams, buildPriceVestingParams } from "@streamflow/stream/solana/api";

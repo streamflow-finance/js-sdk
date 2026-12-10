@@ -5,7 +5,7 @@ description: Recipe for claiming a Streamflow airdrop and staking the claimed to
 
 # Claim and stake
 
-Claim the allocation, then stake the claimed amount. The Streamflow app also targets a specific pool and can attach a governance vote. This recipe leaves the vote out.
+Claim the allocation, then stake the claimed amount. The Streamflow app also targets a specific pool and can attach a governance vote. The vote is not part of this sequence.
 
 Source: `features/airdrop/mutations/claim-and-stake.ts`
 

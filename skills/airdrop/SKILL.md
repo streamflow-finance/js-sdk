@@ -5,7 +5,7 @@ description: Use when running a merkle airdrop with @streamflow/distributor. App
 
 # Airdrop
 
-Four composable functions in `packages/distributor/solana/api/`. The flow is create the tree, create the distributor, claim, then claw back unclaimed tokens after the clawback start.
+The functions are in `packages/distributor/solana/api/`. Create the tree, create the distributor, claim, then claw back unclaimed tokens after the clawback start.
 
 ```ts
 import BN from "bn.js";
@@ -119,8 +119,6 @@ The function calls `prepareClawbackInstructions` with `{ id: distributorAddress 
 
 ## Close one allocation
 
-`closeClaim` stays on `SolanaDistributorClient`. It cancels one allocation for a claimant, not the whole distributor. Call `client.closeClaim({ id, claimant, amountUnlocked, amountLocked, proof }, { invoker })` from `@streamflow/distributor/solana`.
-
-Do not wrap it. Use the client method directly to cancel one allocation.
+`closeClaim` stays on `SolanaDistributorClient`. It cancels one allocation for one claimant. It does not close the distributor. Call `client.closeClaim({ id, claimant, amountUnlocked, amountLocked, proof }, { invoker })` from `@streamflow/distributor/solana`. There is no composable function for that call.
 
 Source: `packages/distributor/solana/api/`, `packages/distributor/solana/clients/BaseDistributorClient.ts`

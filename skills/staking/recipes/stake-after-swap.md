@@ -5,7 +5,7 @@ description: Recipe for staking a token balance obtained from a swap. Use when t
 
 # Stake after swap
 
-The swap is outside the SDK. This recipe starts at `stake`, after the swap leaves the staked token in the wallet.
+The swap is outside the SDK. Start at `stake`, after the swap leaves the staked token in the wallet.
 
 Source: `features/dust-collector/mutations/swap-and-stake.tsx`
 

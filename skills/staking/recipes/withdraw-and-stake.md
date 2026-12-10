@@ -5,7 +5,7 @@ description: Recipe for withdrawing a vesting stream and staking the withdrawn t
 
 # Withdraw and stake
 
-Withdraw the claimable amount from a vesting stream, then stake it. The Streamflow app also targets a specific pool and can attach a governance vote. This recipe leaves the vote out.
+Withdraw the claimable amount from a vesting stream, then stake it. The Streamflow app also targets a specific pool and can attach a governance vote. The vote is not part of this sequence.
 
 Source: `features/contracts/mutations/vesting-withdraw-and-stake.ts`
 
