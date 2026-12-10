@@ -27,6 +27,12 @@ This repo consists of js-sdk to interact with several protocol exposed by stream
 - `packages/distributor` - [Distributor Streamflow Protocol](packages/distributor/README.md) that allows to Airdrop tokens to large amount of Recipients (thousands or even millions);
 - `packages/common` - Common utilities and types used by Streamflow SDK;
 
+## Recipes
+
+- [Price streams](./skills/price-streams/SKILL.md): create a price lock or a price scaled vesting schedule with `@streamflow/stream`.
+- [Airdrops](./skills/airdrop/SKILL.md): build a merkle tree, create a distributor, claim, and claw back with `@streamflow/distributor`.
+- [Staking](./skills/staking/SKILL.md): create funded or continuous stake pools, then stake, claim rewards, and unstake with `@streamflow/staking`.
+
 ## Installation
 
 ### Install Stream Protocol SDK
