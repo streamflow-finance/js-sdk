@@ -1,0 +1,96 @@
+import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import { type PublicKey } from "@solana/web3.js";
+import { checkOrCreateAtaBatch, pk } from "@streamflow/common";
+import type BN from "bn.js";
+
+import { type SolanaStakingClient } from "../client.js";
+import { deriveStakeMintPDA } from "../lib/derive-accounts.js";
+import { createClientFromEnv, type Env, type InstructionResult, type Invoker } from "./types.js";
+
+export interface StakeRewardPool {
+  mint: string | PublicKey;
+  nonce: number;
+  tokenProgramId?: string | PublicKey;
+  rewardPoolType?: "fixed" | "dynamic";
+}
+
+export interface IStakeParams {
+  stakePool: string | PublicKey;
+  stakePoolMint: string | PublicKey;
+  amount: BN;
+  duration: BN;
+  nonce?: number;
+  tokenProgramId?: string | PublicKey;
+  rewardPools?: StakeRewardPool[];
+}
+
+async function findNextFreeNonce(
+  client: SolanaStakingClient,
+  stakePool: PublicKey,
+  authority: PublicKey,
+): Promise<number> {
+  const entries = await client.searchStakeEntries({ stakePool, authority });
+  const usedNonces = new Set(entries.map(({ account }) => account.nonce));
+
+  let nonce = 0;
+  while (usedNonces.has(nonce)) {
+    nonce += 1;
+  }
+
+  return nonce;
+}
+
+export async function stake(params: IStakeParams, invoker: Invoker, env: Env): Promise<InstructionResult> {
+  const client = createClientFromEnv(env);
+  const authority = invoker.publicKey;
+  if (!authority) {
+    throw new Error("Invoker publicKey is not available");
+  }
+  const stakePool = pk(params.stakePool);
+  const stakePoolMint = pk(params.stakePoolMint);
+  const tokenProgramId = pk(params.tokenProgramId ?? TOKEN_PROGRAM_ID);
+  const nonce = params.nonce ?? (await findNextFreeNonce(client, stakePool, authority));
+  const stakeMint = deriveStakeMintPDA(client.getCurrentProgramId("stakePoolProgram"), stakePool);
+
+  const tokenAccountInstructions = (
+    await Promise.all([
+      checkOrCreateAtaBatch(client.connection, [authority], stakePoolMint, invoker, tokenProgramId),
+      checkOrCreateAtaBatch(client.connection, [authority], stakeMint, invoker, tokenProgramId),
+    ])
+  ).flat();
+
+  const extParams = { invoker };
+
+  const { ixs: stakeInstructions } = await client.prepareStakeInstructions(
+    {
+      stakePool,
+      stakePoolMint,
+      nonce,
+      amount: params.amount,
+      duration: params.duration,
+      tokenProgramId,
+    },
+    extParams,
+  );
+
+  const rewardEntryInstructions = (
+    await Promise.all(
+      (params.rewardPools ?? []).map((rewardPool) =>
+        client.prepareCreateRewardEntryInstructions(
+          {
+            stakePool,
+            stakePoolMint,
+            rewardMint: pk(rewardPool.mint),
+            depositNonce: nonce,
+            rewardPoolNonce: rewardPool.nonce,
+            tokenProgramId: pk(rewardPool.tokenProgramId ?? tokenProgramId),
+            rewardPoolType: rewardPool.rewardPoolType ?? "fixed",
+          },
+          extParams,
+        ),
+      ),
+    )
+  ).flatMap(({ ixs }) => ixs);
+
+  return { instructions: [...tokenAccountInstructions, ...stakeInstructions, ...rewardEntryInstructions] };
+}

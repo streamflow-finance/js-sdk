@@ -1,15 +1,12 @@
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
-import { type SignerWalletAdapter } from "@solana/wallet-adapter-base";
-import { type Keypair, type PublicKey, type TransactionInstruction } from "@solana/web3.js";
+import { type PublicKey, type TransactionInstruction } from "@solana/web3.js";
 import { getBN, pk } from "@streamflow/common";
 import type BN from "bn.js";
 
 import { type SolanaStakingClient } from "../client.js";
 import { SCALE_PRECISION_FACTOR_BN } from "../constants.js";
 import { deriveFundDelegatePDA, deriveStakeEntryPDA } from "../lib/derive-accounts.js";
-import type { IInteractExt } from "../types.js";
-
-export type StakingInvoker = Keypair | SignerWalletAdapter;
+import { type Invoker } from "./types.js";
 
 export interface IFundDelegateSchedule {
   startTs: BN;
@@ -69,7 +66,7 @@ export interface IContinuousStakePoolInstructionGroups {
  */
 export async function createContinuousStakePool(
   params: ICreateContinuousStakePoolParams,
-  invoker: StakingInvoker,
+  invoker: Invoker,
   client: SolanaStakingClient,
 ): Promise<IContinuousStakePoolInstructionGroups> {
   const authority = invoker.publicKey;
@@ -77,7 +74,7 @@ export async function createContinuousStakePool(
     throw new Error("Invoker publicKey is not set");
   }
 
-  const extParams: IInteractExt = { invoker };
+  const extParams = { invoker };
   const mint = pk(params.mint);
   const rewardMint = pk(params.rewardMint);
   const stakeTokenProgramId = pk(params.stakeTokenProgramId ?? TOKEN_PROGRAM_ID);

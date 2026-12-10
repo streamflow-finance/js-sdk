@@ -1,21 +1,29 @@
 import { type Address } from "@coral-xyz/anchor";
 import {
   type Commitment,
-  type Connection,
+  Connection,
   type Keypair,
   type PublicKey,
   type TransactionInstruction,
 } from "@solana/web3.js";
-import { type SignerWalletAdapter } from "@solana/wallet-adapter-base";
 import { ICluster } from "@streamflow/common";
 import type BN from "bn.js";
 
 import { SolanaStakingClient } from "../client.js";
-import type { ClawbackRewardPoolArgs, CreateStakePoolArgs, FundPoolArgs } from "../types.js";
+import type { ClawbackRewardPoolArgs, CreateStakePoolArgs, FundPoolArgs, IInteractExt } from "../types.js";
+
+type ProgramIds = {
+  stakePool?: string;
+  rewardPool?: string;
+  rewardPoolDynamic?: string;
+  feeManager?: string;
+  governor?: string;
+};
 
 type EnvBase = {
   commitment?: Commitment;
   client?: SolanaStakingClient;
+  programIds?: ProgramIds;
 };
 
 type EnvWithClient = EnvBase & { client: SolanaStakingClient };
@@ -26,7 +34,7 @@ type EnvWithRpcUrl = EnvBase & { rpcUrl: string; cluster?: ICluster };
 
 export type Env = EnvWithClient | EnvWithConnection | EnvWithRpcUrl;
 
-export type Invoker = SignerWalletAdapter | Keypair;
+export type Invoker = IInteractExt["invoker"];
 
 export interface InstructionGroupsResult {
   /** Instruction groups the caller must send, in order. Groups for accounts the caller reported as existing are omitted. */
@@ -35,6 +43,25 @@ export interface InstructionGroupsResult {
   stakePool: PublicKey;
   /** Fixed reward pool the instructions target, when it was derived while preparing them. */
   rewardPool?: PublicKey;
+}
+
+export interface InstructionResult {
+  instructions: TransactionInstruction[];
+  signers?: Keypair[];
+}
+
+export function resolveConnection(env: Env): Connection {
+  if ("connection" in env) {
+    return env.connection;
+  }
+
+  if ("rpcUrl" in env) {
+    return new Connection(env.rpcUrl, {
+      commitment: env.commitment,
+    });
+  }
+
+  throw new Error("Env must provide a client, a connection, or an rpcUrl");
 }
 
 export interface CreateFundedStakePoolParams extends Omit<CreateStakePoolArgs, "nonce"> {
@@ -75,6 +102,7 @@ export function createClientFromEnv(env: Env): SolanaStakingClient {
       clusterUrl: env.connection.rpcEndpoint,
       cluster: env.cluster,
       commitment: env.commitment,
+      programIds: env.programIds,
     });
   }
 
@@ -83,8 +111,9 @@ export function createClientFromEnv(env: Env): SolanaStakingClient {
       clusterUrl: env.rpcUrl,
       cluster: env.cluster ?? ICluster.Mainnet,
       commitment: env.commitment,
+      programIds: env.programIds,
     });
   }
 
-  return env.client;
+  throw new Error("Env must provide a client, a connection, or an rpcUrl");
 }
