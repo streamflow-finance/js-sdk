@@ -70,6 +70,14 @@
       "import": "./dist/esm/solana/descriptor/fee_manager.js",
       "require": "./dist/cjs/solana/descriptor/fee_manager.cjs"
     },
+    "./solana/api": {
+      "types": {
+        "import": "./dist/esm/solana/api/index.d.ts",
+        "require": "./dist/cjs/solana/api/index.d.cts"
+      },
+      "import": "./dist/esm/solana/api/index.js",
+      "require": "./dist/cjs/solana/api/index.cjs"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
