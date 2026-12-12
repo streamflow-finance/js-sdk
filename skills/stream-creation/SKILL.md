@@ -28,7 +28,7 @@ import type { ICreateLockParams, ICreateLockBatchParams, ICreateVestingParams, I
 await createLock(
   {
     recipient: "Wallet...", tokenId: "Mint...",
-    amount: new BN(1_000_000_000),  // raw units — MUST be >= 1
+    amount: new BN(1_000_000_000),  // raw units — must be >= 1
     unlockDate: 1735689600,          // unix timestamp — used as both start and cliff
     name: "Team Lock",
     transferableByRecipient: false,  // only configurable flag, defaults false
@@ -38,11 +38,11 @@ await createLock(
 );
 ```
 
-**Hardcoded internals — never set these on input:** `period=1`, `cliffAmount=amount`, `amountPerPeriod=BN(1)`, all cancel/topup/withdrawal flags `false`. Required for `isTokenLock()` classification.
+**Hardcoded internals — never set these on input:** `period=1`, `cliffAmount=amount` (the whole amount unlocks at the cliff), `amountPerPeriod=BN(1)`, all cancel/topup/withdrawal flags `false`. Required for `isTokenLock()` classification.
 
 ## `createVesting`
 
-Return type is overloaded: omit `initialAllocation` → `CreateInstructionResult`; include it → `BatchInstructionResult` (2 streams created atomically).
+Return type is overloaded: omit `initialAllocation` → `CreateInstructionResult`; include it → `BatchInstructionResult` (two creation batches: the vesting stream and the upfront allocation stream).
 
 ```ts
 await createVesting(
@@ -63,7 +63,7 @@ await createVesting(
 );
 ```
 
-**Duration rules:** exactly one of `duration` / `endDate`; must be positive; must be `>= period`.
+**Duration rules:** exactly one of `duration` / `endDate`; must be positive. `duration >= period` is checked only when `amountPerPeriod` is omitted, inside the auto-compute below — pass `amountPerPeriod` explicitly and a shorter `duration` is not rejected.
 
 **`amountPerPeriod` auto-compute (divCeil):**
 ```
@@ -72,7 +72,7 @@ periods    = floor(duration / period)
 result     = ceil(remaining / periods)
 ```
 
-**Classification gotcha:** `cliffAmount` close to `amount` (within 1), with the stream ending within 1 second of the cliff, causes the stream to classify as Lock, not Vesting.
+**Classification gotcha:** `cliffAmount` within 1 of `amount` makes `isVesting()` false. It becomes a Lock only when `cliff`/`end` are unset or `end - cliff <= 1` second; a vesting with a long `end - cliff` gap falls in neither bucket. `createVesting` always sets `cliff = start`.
 
 ## `createLockBatch` / `createVestingBatch`
 
