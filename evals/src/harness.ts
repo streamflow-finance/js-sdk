@@ -13,21 +13,12 @@ export interface Criteria {
   fail: string[];
 }
 
-/** Deterministic expectations for the token-lock-link judge. */
-export interface LinkExpectation {
-  /** Expected query params. `null` means the param must be absent. */
-  params?: Record<string, string | null>;
-  /** When true, the output must not contain any link. */
-  absent?: boolean;
-}
-
 export interface SkillEvalInput {
   skillName: string;
   /** Skill files relative to the evals package root, loaded in order. */
   skillFiles: string[];
   task: string;
   criteria: Criteria;
-  expectedLink?: LinkExpectation;
   model?: string;
 }
 

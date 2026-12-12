@@ -77,8 +77,7 @@ The protocol has passed a security audit. Reports are on [Notion](https://www.no
 ## Agent skills
 
 Skills for AI coding agents live in [`skills/`](./skills):
-- `stream-creation` - create token locks and vesting streams in code with `@streamflow/stream`, including unsigned transactions for an external wallet;
-- `token-lock-link` - build an app.streamflow.finance link that a user opens to review and sign a token lock with their own wallet.
+- `stream-creation` - create token locks and vesting streams in code with `@streamflow/stream`, including unsigned transactions for an external wallet.
 
 ```bash
 # install from this repository

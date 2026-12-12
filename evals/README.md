@@ -25,7 +25,7 @@ case rubric. Both default to a different model family.
 ```bash
 SUT_MODEL=opencode/opencode-go/deepseek-v4.1-flash \
 JUDGE_MODEL=opencode/opencode-go/deepseek-v4.1-flash \
-pnpm eval -t "full lock link with recipient"
+pnpm eval -t "plain token lock"
 ```
 
 The model string picks the backend: `claude/<model>` uses an isolated `claude -p`, `opencode/<provider>/<model>` uses
@@ -33,10 +33,5 @@ The model string picks the backend: `claude/<model>` uses an isolated `claude -p
 
 ## Cases
 
-- `evals/cases/stream-creation.ts` - token locks, vesting math, unsigned transactions, batch limits, upfront
+- `evals/evals/cases/stream-creation.ts` - token locks, vesting math, unsigned transactions, batch limits, upfront
   allocation, and an ambiguous request.
-- `evals/cases/token-lock-link.ts` - link parameters, human units, dates and cluster, key handling, and routing
-  between a link and an unsigned transaction.
-
-The token-lock-link suite also runs `LinkParamsJudge`, a deterministic check that parses the first link and compares
-its query parameters with the case's expectation.
