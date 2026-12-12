@@ -16,7 +16,7 @@ Deep reference on how lock and vesting params differ at the protocol and on-chai
 ## Core semantic difference
 
 **Lock = "all-at-once" release**
-`cliffAmount = total - 1`, `amountPerPeriod = BN(1)`, `period = 1` — effectively the entire amount unlocks at the cliff timestamp (which equals `start`). One instant release point.
+`cliffAmount = total`, `amountPerPeriod = BN(1)`, `period = 1` — the whole amount is unlocked at the cliff timestamp (which equals `start`). One instant release point.
 
 **Vesting = "gradual" release**
 `amountPerPeriod = divCeil(remaining, periods)`, real configurable `period`, optional cliff, optional initial allocation as a separate bundled stream.
@@ -33,35 +33,37 @@ Deep reference on how lock and vesting params differ at the protocol and on-chai
 | `cancelableByRecipient` | always `false` | always `false` — same |
 | `automaticWithdrawal` | always `false` | user-controlled; `false` for dynamic/price type |
 | `withdrawalFrequency` | `0` | `period` when auto-withdrawal on, else `0` |
-| `canTopup` | always `false` | `true` for linear vesting |
+| `canTopup` | always `false` | user-controlled in `createVesting`, default `false`; always `false` in `createVestingBatch` |
 | `transferableBySender` | always `false` | user-controlled |
 | `transferableByRecipient` | configurable | user-controlled |
 | `amountPerPeriod` | `BN(1)` (dust) | `divCeil(remaining, periods)` |
-| `cliffAmount` (recipient) | `total - BN(1)` | from user input or `BN(0)` |
+| `cliffAmount` (recipient) | `amount` | from user input or `BN(0)` |
 
 ---
 
 ## `isTokenLock()` classification criteria
 
-A stream is classified as a lock when ALL of:
-- `canTopup === false`
-- `automaticWithdrawal === false`
-- `cancelableBySender === false`
-- `cancelableByRecipient === false`
-- `transferableBySender === false`
-- `cliffAmount >= depositedAmount - 1`
+`isTokenLock()` returns `false` as soon as any of these is `true`:
+- `canTopup`
+- `automaticWithdrawal`
+- `cancelableBySender`
+- `cancelableByRecipient`
+- `transferableBySender`
 
-The last condition is the dangerous one — a vesting with a very large `cliffAmount` will silently reclassify as a lock.
+With all five false, a stream is a lock when either holds:
+- it is a dynamic lock: `minPrice > 0`, `maxPrice - minPrice <= 1`, `minPercentage === 0`, `maxPercentage === 100`; or
+- `cliffAmount >= depositedAmount - 1` and, when both `cliff` and `end` are set, `end - cliff <= 1` second.
+
+`isVesting()` negates only those two conditions: it is `true` when `cliffAmount` is not within 1 of `depositedAmount` and the stream is not a dynamic lock. So a vesting whose `cliffAmount` is within 1 of `amount` is neither a lock (when its `end - cliff` gap is larger than 1 second) nor a vesting by `isVesting()`.
 
 ---
 
 ## Initial allocation (vesting-only)
 
-A second lock-like stream created atomically alongside the main vesting stream for upfront token release:
+A second lock-like stream bundled with the main vesting stream for upfront token release:
 
 - `period: 1`, `canTopup: false`, `automaticWithdrawal: false`
-- `amountPerPeriod: BN(2)` — hardcoded so it avoids lock classification
-- `cliffAmount: initialAllocationAmount - BN(2)`
+- `cliffAmount: initialAllocationAmount - BN(2)` and `amountPerPeriod: BN(2)` — the 2-unit gap keeps `cliffAmount >= depositedAmount - 1` false, so the stream is not classified as a lock
 - `cancelableBySender` mirrors the main vesting stream
 
 The SDK's `createVesting` with `initialAllocation` calls `buildCreateTransactionInstructions` twice (in parallel), then combines setup instructions and creates two separate `creationBatches`.

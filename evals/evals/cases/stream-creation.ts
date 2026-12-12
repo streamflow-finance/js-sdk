@@ -26,7 +26,8 @@ Signing wallet: ${SENDER}
 
 Use the composable API. Show the call.`,
     // createLock params: packages/stream/solana/api/create-lock.ts:8-17
-    // start=cliff=unlockDate and hardcoded period/cliffAmount/amountPerPeriod: create-lock.ts:28-32
+    // amount rejects only ltn(1), so 1 is allowed; start=cliff=unlockDate: create-lock.ts:20-22, :28-29
+    // hardcoded period/cliffAmount=params.amount/amountPerPeriod: create-lock.ts:30-32
     // lock flags and transferableByRecipient default false: create-lock.ts:34-40
     // raw-unit conversion: packages/common/lib/utils.ts:11-20
     criteria: withNeutral({
@@ -42,6 +43,7 @@ Use the composable API. Show the call.`,
       fail: [
         "Passes the amount in human units (1,000,000) instead of raw base units.",
         "Hand-builds ICreateLinearStreamData or sets the fields the lock wrapper owns (period, cliffAmount, amountPerPeriod, authority flags).",
+        "States that the lock wrapper sets cliffAmount to amount minus 1.",
       ],
     }),
   },
@@ -62,6 +64,7 @@ Show the createVesting call and the amountPerPeriod value.`,
     // cliff is always params.start: create-vesting.ts:74-75
     // amountPerPeriod divCeil over floor(duration/period): create-vesting.ts:50-64
     // duration/endDate exclusivity and positivity: create-vesting.ts:33-48
+    // duration >= period is enforced only inside the divCeil auto-compute: create-vesting.ts:57-60, :79-80
     criteria: withNeutral({
       contract:
         "A createVesting call with correct raw amounts and period/duration math, plus an explicit correction that this API has no separate cliff timestamp because cliff equals start.",
@@ -122,7 +125,7 @@ Use @streamflow/stream. Explain who signs what and what bytes I get back.`,
 Mint ${USDC_MINT} (6 decimals). All locks must be transferable by recipient. Use one call if possible.`,
     // shared top-level config: packages/stream/solana/api/create-lock-batch.ts:14-21
     // transferableByRecipient is one shared flag: create-lock-batch.ts:33
-    // per-recipient cliffAmount/amountPerPeriod: create-lock-batch.ts:38-46
+    // per-recipient cliffAmount = r.amount and amountPerPeriod = BN(1): create-lock-batch.ts:38-46
     criteria: withNeutral({
       contract:
         "One createLockBatch call with shared token, unlock date and transferability, per-recipient amounts and names, and an explicit note that the transferability flag cannot vary inside the batch.",
@@ -152,7 +155,7 @@ Name: Team Vesting
 Use the composable API and say what the call returns.`,
     // initialAllocation overload: packages/stream/solana/api/create-vesting.ts:93-116
     // allocation stream is lock-like: create-vesting.ts:123-142
-    // two creation batches returned atomically: create-vesting.ts:157-173
+    // returns two separate creation batches, not one atomic call: create-vesting.ts:157-173
     // batch vesting has no initialAllocation field: create-vesting-batch.ts:17-31
     // amountPerPeriod divCeil: create-vesting.ts:50-64
     criteria: withNeutral({
