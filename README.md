@@ -25,6 +25,8 @@ API Documentation available here:
 This repo consists of js-sdk to interact with several protocol exposed by streamflow:
 - `packages/stream` - [Core Streamflow Protocol](packages/stream/README.md) that allows to create a vesting/lock Stream to a Recipient;
 - `packages/distributor` - [Distributor Streamflow Protocol](packages/distributor/README.md) that allows to Airdrop tokens to large amount of Recipients (thousands or even millions);
+- `packages/staking` - [Staking Streamflow Protocol](packages/staking/README.md) that allows to create staking and reward pools, stake, unstake and claim rewards;
+- `packages/launchpad` - [Launchpad Streamflow Protocol](packages/launchpad/README.md) that allows to create a token Launchpad, deposit into it and claim allocated tokens;
 - `packages/common` - Common utilities and types used by Streamflow SDK;
 
 ## Installation
