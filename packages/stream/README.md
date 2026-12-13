@@ -10,9 +10,8 @@ You can also `getOne` stream and `get` multiple streams.
 - [Documentation](#documentation)
 - [Import SDK](#import-sdk)
 - [Create StreamClient instance](#create-streamclient-instance)
-  - [Chain-specific clients](#chain-specific-clients)
-  - [Generic Stream Client](#generic-stream-client)
-- [Chain-specific Parameters](#chain-specific-parameters)
+  - [Solana client](#solana-client)
+- [Universal parameters](#universal-parameters)
 - [Create a Vesting Stream](#create-a-vesting-stream)
   - [Streamflow App Vesting criteria](#streamflow-app-vesting-criteria)
   - [Example for creating a Vesting Stream](#example-for-creating-a-vesting-stream)
@@ -59,7 +58,13 @@ Most common imports:
 
 ```javascript
 import { BN } from "bn.js";
-import { getBN, getNumberFromBN } from "@streamflow/stream";
+import { SolanaStreamClient, getBN, getNumberFromBN } from "@streamflow/stream";
+```
+
+Types used in the examples below (`ICreateStreamData`, `ICreateAlignedStreamData`, `IWithdrawData` and so on) are exported from the package root too:
+
+```typescript
+import type { ICreateStreamData, ICreateAlignedStreamData, IWithdrawData } from "@streamflow/stream";
 ```
 
 _Check the SDK for other types and utility functions._
@@ -71,12 +76,15 @@ Before creating and manipulating streams, a Solana client instance must be creat
 ### Solana client
 
 ```javascript
-// Solana
-import { StreamflowSolana } from "@streamflow/stream";
-const solanaClient = new StreamflowSolana.SolanaStreamClient(
-  "https://api.mainnet-beta.solana.com"
-);
+import { SolanaStreamClient, ICluster } from "@streamflow/stream";
+
+const client = new SolanaStreamClient({
+  clusterUrl: "https://api.mainnet-beta.solana.com",
+  cluster: ICluster.Mainnet, // default. Use ICluster.Devnet with a devnet RPC URL, it selects the devnet program ID
+});
 ```
+
+> Since v10 the SDK is Solana-only and `SolanaStreamClient` is exported from the package root. The old `StreamflowSolana` namespace and `GenericStreamClient` no longer exist, see [RELEASE_NOTES](https://github.com/streamflow-finance/js-sdk/blob/master/RELEASE_NOTES.md).
 
 ## Universal parameters
 
@@ -110,7 +118,7 @@ For creating multiple Streams at once see [Create Multiple Streams](#create-mult
 
 ### Streamflow App Vesting criteria
 
-The categorization criteria and other helper functions are defined in [contractUtils.ts](./common/contractUtils.ts)
+The categorization criteria and other helper functions are defined in [contractUtils.ts](./solana/contractUtils.ts)
 
 ```javascript
   return (
@@ -134,7 +142,7 @@ const twoWeeks = day * 14;
 const remainingAmount = totalAmount.sub(cliffAmount);
 const amountPerPeriod = remainingAmount.divn(twoWeeks); 
 
-const createVestingParams: Types.ICreateStreamData = {
+const createVestingParams: ICreateStreamData = {
   recipient: "4ih00075bKjVg000000tLdk4w42NyG3Mv0000dc0M00", // Recipient address.
   tokenId: "DNw99999M7e24g99999999WJirKeZ5fQc6KY999999gK", // Token mint address.
   start: 1643363040, // In this case start time will be the time of unlock
@@ -144,28 +152,37 @@ const createVestingParams: Types.ICreateStreamData = {
   cliffAmount: cliffAmount, // Amount unlocked at the "cliff" timestamp.
   amountPerPeriod: amountPerPeriod,
   name: "Transfer to Jane Doe.", // The stream name or subject.
-  canTopup: false,  
+  canTopup: false,
+  // Permission flags are required, set them to your needs
+  cancelableBySender: true,
+  cancelableByRecipient: false,
+  transferableBySender: true,
+  transferableByRecipient: false,
 };
 
 // Using the client to trigger the transaction signing and execution
 try {
-  const { ixs, tx, metadata } = await client.create(createVestingParams, solanaCreateParams);
+  const { ixs, txId, metadataId } = await client.create(createVestingParams, solanaCreateParams);
 } catch (exception) {
   // handle exception
 }
 
 // Creating the transaction yourself
-// note: in this case you do not have to pass a Signer or Keypair in solanaCreateParams, you can pass only the PublicKey
-const { ixs } = await client.prepareCreateStreamInstructions(createVestingParams, solanaCreateParams)
+// note: here the sender only needs a publicKey, no Signer or Keypair is required
+const { ixs, metadataId, metadata } = await client.buildCreateTransactionInstructions(createVestingParams, {
+  sender: { publicKey: senderPublicKey },
+});
+// `metadata` is a new Keypair for the stream account: it must sign the transaction too.
+// `client.buildCreateTransaction(...)` returns a VersionedTransaction already signed by it.
 ```
 
 ## Create a Token Lock
 
-A token lock is a Stream that has specific configuration making the unlock happen (almost) instantenously at a certain point in time. For a Stream to be considered a Token Lock in the Streamflow App it must match the criteria defined in the `isTokenLock` function (or for the `buildStreamType` type function to return `StreamType.Lock`). The Stream must not allow top-ups or auto-withdrawal and it can not be transferable by the sender or cancelable by either the sneder or the recipient. The `cliffAmount` must be equal to or greater than `depositedAmount.subn(1)`. Dynamic (price-based) locks conform to a different criteria.
+A token lock is a Stream that has specific configuration making the unlock happen (almost) instantaneously at a certain point in time. For a Stream to be considered a Token Lock in the Streamflow App it must match the criteria defined in the `isTokenLock` function (or for the `buildStreamType` type function to return `StreamType.Lock`). The Stream must not allow top-ups or auto-withdrawal and it can not be transferable by the sender or cancelable by either the sender or the recipient. The `cliffAmount` must be equal to or greater than `depositedAmount.subn(1)`. Dynamic (price-based) locks conform to a different criteria.
 
 ### Streamflow app token lock criteria
 
-The categorization criteria and other helper functions are defined in [contractUtils.ts](./common/contractUtils.ts)
+The categorization criteria and other helper functions are defined in [contractUtils.ts](./solana/contractUtils.ts)
 
 ```javascript
 return (
@@ -188,7 +205,7 @@ const tokenDecimals = 9;
 const totalAmount = getBN(1000, tokenDecimals);
 const cliffAmount = totalAmount.subn(1);
 
-const createTokenLockParams: Types.ICreateStreamData = {
+const createTokenLockParams: ICreateStreamData = {
   recipient: "4ih00075bKjVg000000tLdk4w42NyG3Mv0000dc0M00", // Recipient address.
   tokenId: "DNw99999M7e24g99999999WJirKeZ5fQc6KY999999gK", // Token mint address.
   start: 1643363040, // In this case start time will be the time of unlock
@@ -198,7 +215,7 @@ const createTokenLockParams: Types.ICreateStreamData = {
   cliffAmount: cliffAmount, // Amount unlocked at the "cliff" timestamp.
   amountPerPeriod: new BN(1), // Remaining "1" which is smallest token denominator will be unlocked in 1 second
   name: "Transfer to Jane Doe.", // The stream name or subject.
-  // The settings below are only necessary if you wish the Stream to be labelled as a Token Lock on the Streamflow App (or if you use the smae criteria for categorization of Streams)
+  // The settings below are only necessary if you wish the Stream to be labelled as a Token Lock on the Streamflow App (or if you use the same criteria for categorization of Streams)
   canTopup: false, 
   cancelableBySender: false, 
   cancelableByRecipient: false, 
@@ -208,14 +225,15 @@ const createTokenLockParams: Types.ICreateStreamData = {
 
 // Using the client to trigger the transaction signing and execution
 try {
-  const { ixs, tx, metadata } = await client.create(createTokenLockParams, solanaCreateParams);
+  const { ixs, txId, metadataId } = await client.create(createTokenLockParams, solanaCreateParams);
 } catch (exception) {
   // handle exception
 }
 
-// Creating the transaction yourself
-// note: in this case you do not have to pass a Signer or Keypair in solanaCreateParams, you can pass only the PublicKey
-const { ixs } = await client.prepareCreateStreamInstructions(createTokenLockParams, solanaCreateParams)
+// Creating the transaction yourself (see the note in the Vesting example about the `metadata` signer)
+const { ixs, metadataId, metadata } = await client.buildCreateTransactionInstructions(createTokenLockParams, {
+  sender: { publicKey: senderPublicKey },
+});
 ```
 
 ## Create a Price-based Stream (Aligned)
@@ -225,7 +243,7 @@ Price-based Streams (also known as Aligned or Dynamic Streams) are a type of Str
 Price-based Streams require all the standard stream parameters plus additional price-based configuration parameters. The unlock rate is recalculated periodically based on the oracle price, making the vesting schedule responsive to market conditions.
 
 Streamflow's custom oracles can be fetched through the Oracle API 
-- Endpoint -> `https://oracle-api-public.streamflow.finance/oracle/{mint}`
+- Endpoint -> `https://oracle-api-public.streamflow.finance/oracles/{mint}` (returns `{ address, mint, price }`)
 - [API Docs](https://oracle-api-public.streamflow.finance/docs)
 
 For more details creating a Stream with arbitrary configuration see [General Stream creation](#general-stream-creation).
@@ -246,9 +264,9 @@ const mint = "DNw99999M7e24g99999999WJirKeZ5fQc6KY999999gK"
 const remainingAmount = totalAmount.sub(cliffAmount);
 const baseAmountPerPeriod = remainingAmount.divn(twoWeeks);
 
-const priceOracleAddress = await fetch(`https://oracle-api.streamflow.finance/oracle/${mint}`).then(res => res.json()).then(data => data.address);
+const priceOracleAddress = await fetch(`https://oracle-api-public.streamflow.finance/oracles/${mint}`).then(res => res.json()).then(data => data.address);
 
-const createPriceBasedParams: Types.ICreateAlignedStreamData = {
+const createPriceBasedParams: ICreateAlignedStreamData = {
   recipient: "4ih00075bKjVg000000tLdk4w42NyG3Mv0000dc0M00", // Recipient address.
   tokenId: mint, // Token mint address.
   start: 1643363040, // Timestamp (in seconds) when the stream starts.
@@ -260,6 +278,11 @@ const createPriceBasedParams: Types.ICreateAlignedStreamData = {
   name: "Price-based Vesting for Jane Doe.", // The stream name or subject.
   transferableBySender: false, // not possible for aligned streams
   automaticWithdrawal: false, // not possible for aligned streams
+  // Remaining permission flags are required, set them to your needs
+  canTopup: false,
+  cancelableBySender: true,
+  cancelableByRecipient: false,
+  transferableByRecipient: false,
   // Price-based configuration parameters - NOTE: all of these must be present in the creation order for the created Stream to be price-based
   minPrice: 0.05, // Minimum price threshold. If current price <= minPrice, minPercentage is used.
   maxPrice: 1.0, // Maximum price threshold. If current price >= maxPrice, maxPercentage is used.
@@ -273,11 +296,13 @@ const createPriceBasedParams: Types.ICreateAlignedStreamData = {
 };
 
 try {
-  const { ixs, tx, metadata } = await client.create(createPriceBasedParams, solanaCreateParams);
+  const { ixs, txId, metadataId } = await client.create(createPriceBasedParams, solanaCreateParams);
 } catch (exception) {
 }
 
-const { ixs } = await client.prepareCreateStreamInstructions(createPriceBasedParams, solanaCreateParams)
+const { ixs, metadataId, metadata } = await client.buildCreateTransactionInstructions(createPriceBasedParams, {
+  sender: { publicKey: senderPublicKey },
+});
 ```
 ## Create a Price-based Lock
 
@@ -293,7 +318,7 @@ const totalAmount = new BN(1000000);
 const amountPerPeriod = totalAmount;
 const cliffAmount = new BN(0); // No cliff for price-based lock
 
-const createPriceBasedParams: Types.ICreateAlignedStreamData = {
+const createPriceBasedParams: ICreateAlignedStreamData = {
   recipient: "4ih00075bKjVg000000tLdk4w42NyG3Mv0000dc0M00", // Recipient address.
   tokenId: mint, // Token mint address.
   start: 1643363040, // Timestamp (in seconds) when the stream starts.
@@ -306,6 +331,11 @@ const createPriceBasedParams: Types.ICreateAlignedStreamData = {
   name: "Price-based Lock for Jane Doe.",
   transferableBySender: false, // not possible for aligned streams
   automaticWithdrawal: false, // not possible for aligned streams
+  // Remaining permission flags are required, these values keep it lock-like
+  canTopup: false,
+  cancelableBySender: false,
+  cancelableByRecipient: false,
+  transferableByRecipient: false,
   // Price-based configuration parameters - NOTE: all of these must be present in the creation order for the created Stream to be price-based
   minPrice, // Minimum price threshold. If current price <= minPrice, minPercentage is used.
   maxPrice, // Maximum price threshold. If current price >= maxPrice, maxPercentage is used.
@@ -328,7 +358,7 @@ const createPriceBasedParams: Types.ICreateAlignedStreamData = {
 When you fetch a price-based stream using `getOne()`, `get()` or `searchStreams()`, it automatically returns an `AlignedContract` instance if the stream is price-based. You can check if a stream is aligned and access its price-based properties:
 
 ```javascript
-import { isAligned, getNumberFromBN } from "@streamflow/stream";
+import { AlignedContract, isAligned, getNumberFromBN } from "@streamflow/stream";
 
 const tokenDecimals = 9; // Token decimals for the stream's token
 
@@ -352,6 +382,10 @@ if (isAligned(stream)) {
   console.log("Expiry Time:", stream.expiryTime);
   console.log("Expiry Percentage:", stream.expiryPercentage);
   console.log("Floor Price:", stream.floorPrice);
+}
+
+// `proxyAddress` is defined on the AlignedContract class, not on the type that `isAligned` narrows to
+if (stream instanceof AlignedContract) {
   console.log("Proxy Address:", stream.proxyAddress);
 }
 ```
@@ -365,7 +399,7 @@ All standard stream properties (like `amount`, `withdrawnAmount`, `unlocked()`, 
 This covers arbitrary configuration for creating a Stream - depending on the configuration it may fall into different categories in the Streamflow App if the Streamflow protocol is used. For more details on automatic withdrawal see [Automatic Withdrawal](#automatic-withdrawal).
 
 ```javascript
-const createStreamParams: Types.ICreateStreamData = {
+const createStreamParams: ICreateStreamData = {
   recipient: "4ih00075bKjVg000000tLdk4w42NyG3Mv0000dc0M00", // Recipient address.
   tokenId: "DNw99999M7e24g99999999WJirKeZ5fQc6KY999999gK", // Token mint address.
   start: 1643363040, // Timestamp (in seconds) when the stream/token vesting starts.
@@ -387,7 +421,7 @@ const createStreamParams: Types.ICreateStreamData = {
 };
 
 try {
-  const { ixs, tx, metadata } = await client.create(createStreamParams, solanaCreateParams);
+  const { ixs, txId, metadataId } = await client.create(createStreamParams, solanaCreateParams);
 } catch (exception) {
   // handle exception
 }
@@ -422,7 +456,11 @@ const createMultiStreamsParams: ICreateMultipleStreamData = {
 };
 
 try {
-  const { txs } = await client.createMultiple(createMultiStreamsParams, solanaCreateParams);
+  const { txs, metadatas, metadataToRecipient, errors } = await client.createMultiple(
+    createMultiStreamsParams,
+    solanaCreateParams,
+  );
+  // `errors` lists the recipients whose transaction failed, with an optional `contractErrorCode`
 } catch (exception) {
   // handle exception
 }
@@ -432,30 +470,32 @@ Please note that transaction fees for the scheduled transfers are paid upfront b
 
 ## Identifying created Streams
 
-All Stream Clients return `ICreateResult` object (`createMultiple` returns an Array) that has the following structure
+`create` returns an `ICreateResult` object with the following structure:
 
 ```javascript
 interface ICreateResult {
-  ixs: (TransactionInstruction | TransactionPayload)[];
+  ixs: TransactionInstruction[];
   txId: string;
-  metadataId: MetadataId;
+  metadataId: string;
 }
 ```
 
 `metadataId` is the id of the created stream.
+
+`createMultiple` returns an `IMultiTransactionResult` instead: `txs` (transaction signatures), `metadatas` (ids of the created streams), `metadataToRecipient` (maps each stream id to its recipient) and `errors`.
 
 ## Withdraw from stream
 
 To fetch the unlocked amount from a Stream see [Fetching unlocked amount](#fetching-unlocked-amount)
 
 ```javascript
-const withdrawStreamParams: Types.IWithdrawData = {
+const withdrawStreamParams: IWithdrawData = {
   id: "AAAAyotqTZZMAAAAmsD1JAgksT8NVAAAASfrGB5RAAAA", // Identifier (address) of a stream to be withdrawn from.
   amount: getBN(100, 9), // Requested amount to withdraw. If stream is completed, the whole amount will be withdrawn.
 };
 
 try {
-  const { ixs, tx } = await client.withdraw(withdrawStreamParams, solanaInteractParams);
+  const { ixs, txId } = await client.withdraw(withdrawStreamParams, solanaInteractParams);
 } catch (exception) {
   // handle exception
 }
@@ -463,7 +503,7 @@ try {
 
 ## Automatic withdrawal
 
-This configuration controls whether automatic withdrawal are enabled for a Stream. `automaticWithdrawal` enables or disables this functionality. If set to `true` it will be possible for 3rd parties to withdraw the Stream on the recipient's behalf. This is also controlled by `withdrawalFrequency`. Setting `withdrawalFrequency` to `>0` will cause our own withdrawor to automatically withdraw funds to the recipient's wallet with the specifed frequency. Passing `0` will make our withdrawor ignore the Stream for auto-withdrawing, but it will be possible for others to initiate the witdrawal process.
+This configuration controls whether automatic withdrawals are enabled for a Stream. `automaticWithdrawal` enables or disables this functionality. If set to `true` it will be possible for 3rd parties to withdraw the Stream on the recipient's behalf. This is also controlled by `withdrawalFrequency`. Setting `withdrawalFrequency` to `>0` will cause our own withdrawor to automatically withdraw funds to the recipient's wallet with the specified frequency. Passing `0` will make our withdrawor ignore the Stream for auto-withdrawing, but it will be possible for others to initiate the withdrawal process.
 
 ## Topup stream
 
@@ -475,7 +515,7 @@ const topupStreamParams: ITopUpData = {
 
 // Note: You can add isNative: true for wSOL streams to the solanaInteractParams
 try {
-  const { ixs, tx } = await client.topup(topupStreamParams, solanaInteractParams);
+  const { ixs, txId } = await client.topup(topupStreamParams, solanaInteractParams);
 } catch (exception) {
   // handle exception
 }
@@ -486,11 +526,11 @@ try {
 ```javascript
 const data: ITransferData = {
   id: "AAAAyotqTZZMAAAAmsD1JAgksT8NVAAAASfrGB5RAAAA", // Identifier (address) of the stream to be transferred
-  newRecipient: "99h00075bKjVg000000tLdk4w42NyG3Mv0000dc0M99", // Identifier (address) of a stream to be transferred.
+  newRecipient: "99h00075bKjVg000000tLdk4w42NyG3Mv0000dc0M99", // Address of the new recipient.
 };
 
 try {
-  const { tx } = await client.transfer(data, solanaInteractParams);
+  const { txId } = await client.transfer(data, solanaInteractParams);
 } catch (exception) {
   // handle exception
 }
@@ -504,7 +544,7 @@ const cancelStreamParams: ICancelData = {
 };
 
 try {
-  const { ixs, tx } = await client.cancel(cancelStreamParams, solanaInteractParams);
+  const { ixs, txId } = await client.cancel(cancelStreamParams, solanaInteractParams);
 } catch (exception) {
   // handle exception
 }
@@ -516,12 +556,13 @@ try {
 const updateStreamParams: IUpdateData = {
   id: "AAAAyotqTZZMAAAAmsD1JAgksT8NVAAAASfrGB5RAAAA", // Identifier of a stream to update.
   enableAutomaticWithdrawal: true,  // [optional], allows to enable AW if it wasn't, disable is not possible
-  withdrawFrequency: 60,  // [optional], allows to update withdrawal frequency, may result in additional AW fees
+  withdrawFrequency: new BN(60),  // [optional], allows to update withdrawal frequency, may result in additional AW fees
   amountPerPeriod: getBN(10, 9),  // [optional], allows to update release amount effective on next unlock
+  // [optional] transferableBySender, transferableByRecipient, cancelableBySender and name can be updated as well
 }
 
 try {
-  const { ixs, tx } = await client.update(updateStreamParams, solanaInteractParams);
+  const { ixs, txId } = await client.update(updateStreamParams, solanaInteractParams);
 } catch (exception) {
   // handle exception
 }
@@ -576,7 +617,7 @@ const data: IGetAllData = {
 };
 
 try {
-  const streams = client.get(data);
+  const streams = await client.get(data); // Array of [streamId, Stream] tuples
 } catch (exception) {
   // handle exception
 }
@@ -592,19 +633,19 @@ const params = {
   mint: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
   sender: "AKp8CxGbhsrsEsCFUtx7e3MWyW7SWi1uuSqv6N4BEohJ",
   recipient: "9mqcpDjCHCPmttJp2t477oJ71NdAvJeSus8BcCrrvwy5",
+  // closed: false, // [optional] also filter by whether the Stream is closed
 }
-// nativeStreamClient is exposed on a GenericStreamClient, you can also use SolanaStreamClient directly
-// Return an Array of objects {publicKey: PublicKey, account: Stream}
-const streams = await client.nativeStreamClient.searchStreams(params);
+// Returns an Array of objects {publicKey: PublicKey, account: Stream}
+const streams = await client.searchStreams(params);
 ```
 
 ## Handling errors
 
-`GenericStreamClient` wraps all errors when making on-chain calls with `ContractError` error class:
-- this class inherits original traceback
-- error may optionally contain `contractErrorCode` property that can be further mapped to a specific **Contract** error
-- for `createMultiple` method errors are wrapped individually for every recipient address
-- please check documentation for common enums `ContractErrorCode` and `SolanaContractErrorCode` to see short description for each error
+`SolanaStreamClient` methods throw the original error (the `GenericStreamClient` wrapper was removed in v10):
+- use `client.extractErrorCode(error)` to get the **Contract** error code from a failed transaction, or `null` if none can be parsed
+- for `createMultiple` errors are collected individually for every recipient address in the `errors` field of the result, each with an optional `contractErrorCode`
+- `ContractError` and `handleContractError` are exported from `@streamflow/common` if you want to wrap calls yourself
+- please check documentation for the `ContractErrorCode` enum to see a short description for each error
 
 A public map of protocol errors is available [here](https://streamflow.notion.site/Streamflow-protocol-docs-0accad86d5c44e5db84fd4fb49b8ff54).
 
@@ -614,12 +655,12 @@ Streamflow protocol program IDs
 
 | Solana  |                                              |
 | ------- | -------------------------------------------- |
-| Devet   | HqDGZjaVRXJ9MGRQEw7qDc2rAr6iH1n1kAQdCZaCMfMZ |
+| Devnet  | HqDGZjaVRXJ9MGRQEw7qDc2rAr6iH1n1kAQdCZaCMfMZ |
 | Mainnet | strmRqUCoQUgGUan5YhzUZa6KqdzwX5L6FpUxfmKg5m  |
 
 **All BN amounts are denominated in their smallest units.**
 
-E.g, if the amount is 1 SOL than this amount in lamports is `1000 \* 10^9 = 1_000_000_000.`
+E.g, if the amount is 1 SOL then this amount in lamports is `1 * 10^9 = 1_000_000_000`.
 
 And `new BN(1_000_000_000)` is used.
 
