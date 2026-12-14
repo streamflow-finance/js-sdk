@@ -2,6 +2,7 @@ import BN from "bn.js";
 
 import { DEFAULT_AIRDROP_API_URL, type AirdropApiEnv } from "./types.js";
 
+/** One tree leaf: the recipient wallet, the unlocked and locked amounts in raw units, and an optional category. */
 export interface IAirdropTreeRecipient {
   pubkey: string;
   amountUnlocked: BN | number | string;
@@ -9,6 +10,7 @@ export interface IAirdropTreeRecipient {
   category?: string;
 }
 
+/** Tree request: the recipients, the airdrop `name`, the `mint`, and the API key. */
 export interface ICreateAirdropTreeParams {
   recipients: IAirdropTreeRecipient[];
   name: string;
@@ -16,6 +18,9 @@ export interface ICreateAirdropTreeParams {
   apiKey: string;
 }
 
+/**
+ * Tree response: the merkle root, `maxNumNodes`, `maxTotalClaim`, and the distributor `address`, `mint`, and `version`.
+ */
 export interface ICreateAirdropTreeResult {
   merkleRoot: number[];
   maxNumNodes: BN;
@@ -36,6 +41,7 @@ interface CreateAirdropTreeResponse {
 
 const CSV_COLUMNS = "pubkey,amount_unlocked,amount_locked,category";
 
+/** Returns the recipients as a `text/csv` blob with the `pubkey,amount_unlocked,amount_locked,category` header. */
 export function buildRecipientsCsv(recipients: IAirdropTreeRecipient[]): Blob {
   const rows = recipients.map((recipient) =>
     [
@@ -49,6 +55,10 @@ export function buildRecipientsCsv(recipients: IAirdropTreeRecipient[]): Blob {
   return new Blob([[CSV_COLUMNS, ...rows].join("\n")], { type: "text/csv" });
 }
 
+/**
+ * Posts the recipients to `/v2/api/airdrops/` and returns the tree and distributor data. Throws when the response is
+ * not ok.
+ */
 export async function createAirdropTree(
   params: ICreateAirdropTreeParams,
   env: AirdropApiEnv = {},
