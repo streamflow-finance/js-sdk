@@ -6,6 +6,7 @@ import type { BatchInstructionResult, CreateInstructionResult, Env, Invoker, Nat
 import { createClientFromEnv, normalizeInvoker } from "./types.js";
 import { create } from "./create.js";
 
+/** Inputs for createVesting: schedule, optional cliff and allocation, and permissions. */
 export interface ICreateVestingParams {
   recipient: string;
   tokenId: string;
@@ -30,6 +31,7 @@ export interface ICreateVestingParams {
   tokenProgramId?: string | PublicKey;
 }
 
+/** Returns duration or endDate - start and rejects passing both or neither. */
 export function resolveDuration(params: Pick<ICreateVestingParams, "start" | "endDate" | "duration">): number {
   if (params.endDate !== undefined && params.duration !== undefined) {
     throw new Error("Provide either endDate or duration, not both");
@@ -47,6 +49,7 @@ export function resolveDuration(params: Pick<ICreateVestingParams, "start" | "en
   return duration;
 }
 
+/** Divides the amount after the cliff over the whole periods and rounds up. */
 export function computeAmountPerPeriod(amount: BN, cliffAmount: BN, duration: number, period: number): BN {
   const remaining = amount.sub(cliffAmount);
 
@@ -63,6 +66,7 @@ export function computeAmountPerPeriod(amount: BN, cliffAmount: BN, duration: nu
   return remaining.addn(numPeriods - 1).divn(numPeriods);
 }
 
+/** Turns vesting inputs into linear stream data, computing amountPerPeriod when it is omitted. */
 export function buildVestingParams(params: ICreateVestingParams): ICreateLinearStreamData {
   const cliffAmount = params.cliffAmount ?? new BN(0);
   const duration = resolveDuration(params);
@@ -90,6 +94,7 @@ export function buildVestingParams(params: ICreateVestingParams): ICreateLinearS
   };
 }
 
+/** Creates one vesting stream, or two creation batches when initialAllocation is set. */
 export function createVesting(
   params: ICreateVestingParams & { initialAllocation?: undefined },
   invoker: Invoker,

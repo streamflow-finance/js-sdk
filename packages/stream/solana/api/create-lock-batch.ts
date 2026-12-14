@@ -5,12 +5,14 @@ import type { ICreateMultipleLinearStreamData, IRecipient } from "../types.js";
 import type { BatchInstructionResult, Env, Invoker, NativeOptions } from "./types.js";
 import { createBatch } from "./create-batch.js";
 
+/** One recipient in a lock batch. */
 export interface ILockBatchRecipient {
   recipient: string;
   amount: BN;
   name: string;
 }
 
+/** Inputs for createLockBatch: recipients sharing one token and unlock time. */
 export interface ICreateLockBatchParams {
   recipients: ILockBatchRecipient[];
   tokenId: string;
@@ -20,6 +22,7 @@ export interface ICreateLockBatchParams {
   tokenProgramId?: string | PublicKey;
 }
 
+/** Turns lock batch inputs into linear stream data for every recipient. */
 export function buildLockBatchParams(params: ICreateLockBatchParams): ICreateMultipleLinearStreamData {
   return {
     tokenId: params.tokenId,
@@ -47,6 +50,7 @@ export function buildLockBatchParams(params: ICreateLockBatchParams): ICreateMul
   };
 }
 
+/** Creates a lock for each recipient and returns the shared setup and batches. */
 export async function createLockBatch(
   params: ICreateLockBatchParams,
   invoker: Invoker,
