@@ -5,10 +5,14 @@ import type { ICreateAirdropTreeResult } from "./create-airdrop-tree.js";
 import type { Env, InstructionResult, Invoker } from "./types.js";
 import { createClientFromEnv, normalizeInvoker } from "./types.js";
 
+/**
+ * Vesting schedule: `instant` releases everything at the start, `vested` unlocks linearly between the two timestamps.
+ */
 export type AirdropSchedule =
   | { kind: "instant"; startVestingTs: number }
   | { kind: "vested"; unlockPeriod: number; startVestingTs: number; endVestingTs: number };
 
+/** Distributor inputs: the tree, the vesting schedule, `clawbackStartTs`, and the claim closing and limit flags. */
 export interface ICreateAirdropParams {
   tree: ICreateAirdropTreeResult;
   unlockPeriod: number;
@@ -20,10 +24,12 @@ export interface ICreateAirdropParams {
   claimsLimit?: number;
 }
 
+/** Create instructions plus the derived distributor address. */
 export interface CreateAirdropInstructionResult extends InstructionResult {
   distributorPublicKey: PublicKey;
 }
 
+/** Returns `instant` when `endVestingTs` equals `startVestingTs`, and `vested` otherwise. */
 export function buildAirdropSchedule({
   unlockPeriod,
   startVestingTs,
@@ -57,6 +63,7 @@ function resolveVestingParams(schedule: AirdropSchedule): {
   }
 }
 
+/** Merges the tree and the vesting schedule into `ICreateDistributorData`. An instant airdrop gets `unlockPeriod` 1. */
 export function buildCreateDistributorData(params: ICreateAirdropParams): ICreateDistributorData {
   return {
     mint: params.tree.mint,
@@ -72,6 +79,10 @@ export function buildCreateDistributorData(params: ICreateAirdropParams): ICreat
   };
 }
 
+/**
+ * Returns the instructions that create the distributor and fund its vault, plus `distributorPublicKey`. Does not send.
+ * There is no `isNative` option, so the function does not create the wrapped SOL account.
+ */
 export async function createAirdrop(
   params: ICreateAirdropParams,
   invoker: Invoker,
