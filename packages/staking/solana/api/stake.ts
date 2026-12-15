@@ -7,6 +7,7 @@ import { type SolanaStakingClient } from "../client.js";
 import { deriveStakeMintPDA } from "../lib/derive-accounts.js";
 import { createClientFromEnv, type Env, type InstructionResult, type Invoker } from "./types.js";
 
+/** Reward pool to create a stake entry for; its keys are `mint` and `nonce`, unlike `claimRewards`. */
 export interface StakeRewardPool {
   mint: string | PublicKey;
   nonce: number;
@@ -14,6 +15,10 @@ export interface StakeRewardPool {
   rewardPoolType?: "fixed" | "dynamic";
 }
 
+/**
+ * Inputs for staking into a pool and creating reward entries.
+ * `rewardPools` items use `mint` and `nonce`; `claimRewards` expects `rewardMint` and `rewardPoolNonce`.
+ */
 export interface IStakeParams {
   stakePool: string | PublicKey;
   stakePoolMint: string | PublicKey;
@@ -40,6 +45,11 @@ async function findNextFreeNonce(
   return nonce;
 }
 
+/**
+ * Builds the stake pool mint and stake mint ATA instructions, the stake instruction, and reward entries.
+ * `rewardPoolType` defaults to `"fixed"` and `tokenProgramId` to the SPL Token program.
+ * Pass the mint owner for Token-2022 mints.
+ */
 export async function stake(params: IStakeParams, invoker: Invoker, env: Env): Promise<InstructionResult> {
   const client = createClientFromEnv(env);
   const authority = invoker.publicKey;

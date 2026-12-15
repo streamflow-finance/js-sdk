@@ -3,7 +3,10 @@ import { pk } from "@streamflow/common";
 import type { Env, FundRewardPoolParams, InstructionGroupsResult, Invoker } from "./types.js";
 import { createClientFromEnv } from "./types.js";
 
-/** Builds the later top-up instructions for an existing fixed reward pool. */
+/**
+ * Builds the later top-up instructions for an existing fixed reward pool.
+ * `tokenProgramId` defaults to the SPL Token program; pass the mint owner for Token-2022 mints.
+ */
 export async function fundRewardPool(
   params: FundRewardPoolParams,
   invoker: Invoker,

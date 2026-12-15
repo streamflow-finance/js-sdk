@@ -3,10 +3,15 @@ import { pk } from "@streamflow/common";
 
 import { createClientFromEnv, type Env, type InstructionResult, type Invoker } from "./types.js";
 
+/** Inputs for requesting an unstake; `stakeEntry` is the stake entry PDA. */
 export interface IRequestUnstakeParams {
   stakeEntry: string | PublicKey;
 }
 
+/**
+ * Builds the request unstake instruction for `stakeEntry`. It creates no token accounts and
+ * closes no reward entries.
+ */
 export async function requestUnstake(
   params: IRequestUnstakeParams,
   invoker: Invoker,

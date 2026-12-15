@@ -5,6 +5,7 @@ import { checkOrCreateAtaBatch, pk } from "@streamflow/common";
 import { deriveRewardPoolPDA, deriveStakeEntryPDA } from "../lib/derive-accounts.js";
 import { createClientFromEnv, type Env, type InstructionResult, type Invoker } from "./types.js";
 
+/** Reward pool claim target; its keys are `rewardMint` and `rewardPoolNonce`, unlike the `stake` shape. */
 export interface ClaimRewardsRewardPool {
   rewardMint: string | PublicKey;
   rewardPoolNonce: number;
@@ -15,6 +16,7 @@ export interface ClaimRewardsRewardPool {
   vote?: string | PublicKey;
 }
 
+/** Inputs for claiming rewards from fixed or dynamic reward pools. */
 export interface IClaimRewardsParams {
   stakePool: string | PublicKey;
   stakePoolMint: string | PublicKey;
@@ -28,6 +30,11 @@ function assertNever(value: never): never {
   throw new Error(`Unsupported reward pool type: ${String(value)}`);
 }
 
+/**
+ * Builds the reward mint ATA and claim instructions for each reward pool. It creates a missing
+ * reward entry only for a fixed pool; a dynamic claim needs an existing entry. `rewardPoolType`
+ * defaults to `"fixed"` and `tokenProgramId` to the SPL Token program; pass the mint owner for Token-2022.
+ */
 export async function claimRewards(
   params: IClaimRewardsParams,
   invoker: Invoker,
