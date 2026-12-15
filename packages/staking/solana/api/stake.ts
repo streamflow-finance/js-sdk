@@ -7,6 +7,7 @@ import { type SolanaStakingClient } from "../client.js";
 import { deriveStakeMintPDA } from "../lib/derive-accounts.js";
 import { createClientFromEnv, type Env, type InstructionResult, type Invoker } from "./types.js";
 
+/** Reward pool to create a stake entry for; its keys are `mint` and `nonce`, unlike `claimRewards`. */
 export interface StakeRewardPool {
   mint: string | PublicKey;
   nonce: number;
@@ -14,6 +15,10 @@ export interface StakeRewardPool {
   rewardPoolType?: "fixed" | "dynamic";
 }
 
+/**
+ * Inputs for staking into a pool and creating reward entries.
+ * `rewardPools` items use `mint` and `nonce`; `claimRewards` expects `rewardMint` and `rewardPoolNonce`.
+ */
 export interface IStakeParams {
   stakePool: string | PublicKey;
   stakePoolMint: string | PublicKey;
@@ -40,6 +45,10 @@ async function findNextFreeNonce(
   return nonce;
 }
 
+/**
+ * Reads the chain to create only the missing stake-pool and stake-mint ATAs. `rewardPoolType` defaults
+ * to `"fixed"`.
+ */
 export async function stake(params: IStakeParams, invoker: Invoker, env: Env): Promise<InstructionResult> {
   const client = createClientFromEnv(env);
   const authority = invoker.publicKey;

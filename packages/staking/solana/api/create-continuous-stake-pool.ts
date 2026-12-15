@@ -13,6 +13,10 @@ import { createClientFromEnv, findFreeStakePoolNonce, isStakePoolRef } from "./t
  * Dynamic pools credit all funding received before any stake exists to the first depositor
  * (`reward_pool.rs:165` in the program); stake before `fundDelegate.startTs` if the creator should
  * hold the first periods' funding.
+ *
+ * All accounts are derived up front, so the instruction groups can be executed in order even though the stake
+ * pool and reward pool do not exist on-chain yet. `tokenProgramId` (stake pool) and `rewardTokenProgramId`
+ * default to the SPL Token program; pass the mint owner for Token-2022 mints.
  */
 export async function createContinuousStakePool(
   params: CreateContinuousStakePoolParams,

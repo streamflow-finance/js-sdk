@@ -60,7 +60,8 @@ async function prepareFundedRewardPool(
 /**
  * Builds the instruction groups for creating a fund-once stake pool with one fixed reward pool and
  * funding that reward pool, or for adding that reward pool to an existing stake pool. Each group
- * comes from one client `prepare*` call and must be sent as a separate transaction.
+ * comes from one client `prepare*` call and must be sent as a separate transaction. `tokenProgramId`
+ * defaults to the SPL Token program; pass the mint owner for Token-2022 mints.
  */
 export async function createFundedStakePool(
   params: CreateFundedStakePoolParams,

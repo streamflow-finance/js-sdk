@@ -31,10 +31,13 @@ type EnvWithConnection = EnvBase & { connection: Connection; cluster: ICluster }
 
 type EnvWithRpcUrl = EnvBase & { rpcUrl: string; cluster?: ICluster };
 
+/** Client, connection, or RPC URL the helpers use to build instructions. */
 export type Env = EnvWithClient | EnvWithConnection | EnvWithRpcUrl;
 
+/** Keypair or wallet adapter that supplies the authority and payer public key. */
 export type Invoker = IInteractExt["invoker"];
 
+/** Instruction groups a flow returns, in the order you send them. */
 export interface InstructionGroupsResult {
   /** Instruction groups the caller must send, in order. */
   instructionGroups: TransactionInstruction[][];
@@ -44,11 +47,13 @@ export interface InstructionGroupsResult {
   rewardPool?: PublicKey;
 }
 
+/** Instructions a wrapper returns for one transaction, with optional signers. */
 export interface InstructionResult {
   instructions: TransactionInstruction[];
   signers?: Keypair[];
 }
 
+/** Returns the env connection, or creates one from `rpcUrl` and `commitment`. */
 export function resolveConnection(env: Env): Connection {
   if ("connection" in env) {
     return env.connection;
@@ -144,8 +149,10 @@ export type FundRewardPoolParams = Omit<FundPoolArgs, "feeValue" | "rewardPoolTy
   feeValue?: string | PublicKey | null;
 };
 
+/** Inputs for clawing back an expired fixed reward pool. */
 export type ClawbackRewardsParams = ClawbackRewardPoolArgs;
 
+/** Reuses `env.client`, or constructs a `SolanaStakingClient` from the connection or RPC URL. */
 export function createClientFromEnv(env: Env): SolanaStakingClient {
   if (env.client) return env.client;
 

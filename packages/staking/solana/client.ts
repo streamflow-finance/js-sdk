@@ -253,6 +253,11 @@ export class SolanaStakingClient {
     };
   }
 
+  /**
+   * Builds the `create_pool` or `create_pool_v2` instruction and returns `{ ixs, publicKey }` for the derived
+   * stake pool PDA. `extParams` is only read for the invoker public key; nothing is signed or sent.
+   * `tokenProgramId` defaults to the SPL Token program; pass the mint owner for Token-2022 mints.
+   */
   async prepareCreateStakePoolInstructions(
     {
       maxWeight,
@@ -338,6 +343,11 @@ export class SolanaStakingClient {
     };
   }
 
+  /**
+   * Builds the stake instruction plus one reward entry instruction per reward pool and returns `{ ixs }`.
+   * `extParams` is only read for the invoker public key; nothing is signed or sent.
+   * `tokenProgramId` defaults to the SPL Token program; pass the mint owner for Token-2022 mints.
+   */
   async prepareStakeAndCreateEntriesInstructions(
     data: StakeAndCreateEntriesArgs,
     extParams: IInteractWithAurhorityExt,
@@ -365,6 +375,11 @@ export class SolanaStakingClient {
     return { ixs };
   }
 
+  /**
+   * Builds the `stake` instruction for the invoker or `extParams.authority` and returns `{ ixs }`.
+   * `extParams` is only read for the invoker public key; nothing is signed or sent.
+   * `tokenProgramId` defaults to the SPL Token program. Pass the mint owner for Token-2022 mints.
+   */
   async prepareStakeInstructions(
     { nonce, amount, duration, stakePool, stakePoolMint, tokenProgramId = TOKEN_PROGRAM_ID }: StakeArgs,
     extParams: IInteractWithAurhorityExt,
@@ -393,7 +408,9 @@ export class SolanaStakingClient {
   /**
    * Builds a stake instruction from derived PDAs and explicit accounts instead of resolving
    * them from the stake pool account. Use it when the stake pool does not exist on-chain yet,
-   * e.g. a seed stake created in the same batch as the pool.
+   * e.g. a seed stake created in the same batch as the pool. Reads the invoker public key from `extParams`
+   * and never signs or sends. `tokenProgramId` defaults to the SPL Token program; pass the mint owner
+   * for Token-2022 mints.
    */
   async prepareSeedStakeInstructions(
     {
@@ -480,6 +497,11 @@ export class SolanaStakingClient {
     };
   }
 
+  /**
+   * Builds one claim instruction per reward pool followed by the unstake instruction and returns `{ ixs }`.
+   * `extParams` is only read for the invoker public key; nothing is signed or sent.
+   * `tokenProgramId` defaults to the SPL Token program; pass the mint owner for Token-2022 mints.
+   */
   async prepareUnstakeAndClaimInstructions(
     data: UnstakeAndClaimArgs,
     extParams: IInteractExt,
@@ -529,6 +551,11 @@ export class SolanaStakingClient {
     };
   }
 
+  /**
+   * Builds the unstake instruction with `shouldClose: true` plus one close instruction per reward pool and
+   * returns `{ ixs }`. `extParams` is only read for the invoker public key; nothing is signed or sent.
+   * `tokenProgramId` defaults to the SPL Token program; pass the mint owner for Token-2022 mints.
+   */
   async prepareUnstakeAndCloseInstructions(
     data: UnstakeAndCloseArgs,
     extParams: IInteractExt,
@@ -556,6 +583,11 @@ export class SolanaStakingClient {
     return { ixs };
   }
 
+  /**
+   * Builds the `unstake` instruction for the invoker's stake entry and returns `{ ixs }`.
+   * `extParams` is only read for the invoker public key; nothing is signed or sent.
+   * `tokenProgramId` defaults to the SPL Token program. Pass the mint owner for Token-2022 mints.
+   */
   async prepareUnstakeInstructions(
     { stakePool, stakePoolMint, nonce, tokenProgramId = TOKEN_PROGRAM_ID, shouldClose = false }: UnstakeArgs,
     extParams: IInteractExt,
@@ -590,6 +622,10 @@ export class SolanaStakingClient {
     };
   }
 
+  /**
+   * Builds the `close_entry` instruction for the invoker's stake entry and returns `{ ixs }`.
+   * `extParams` is only read for the invoker public key; nothing is signed or sent.
+   */
   async prepareCloseStakeEntryInstructions({ stakePool, nonce }: CloseStakeEntryArgs, extParams: IInteractExt) {
     const { stakePoolProgram } = this.programs;
     const staker = extParams.invoker.publicKey;
@@ -616,6 +652,11 @@ export class SolanaStakingClient {
     };
   }
 
+  /**
+   * Builds the fixed `create_pool` instruction and returns `{ publicKey, ixs }` for the derived reward pool PDA.
+   * `extParams` is only read for the invoker public key; nothing is signed or sent.
+   * `tokenProgramId` defaults to the SPL Token program. Pass the mint owner for Token-2022 mints.
+   */
   async prepareCreateRewardPoolInstructions(
     {
       nonce,
@@ -648,7 +689,9 @@ export class SolanaStakingClient {
   }
 
   /**
-   * Builds a dynamic `create_pool` instruction; `governor` defaults to none.
+   * Builds a dynamic `create_pool` instruction; `governor` defaults to none. `extParams` is only read for
+   * the invoker public key; nothing is signed or sent. `tokenProgramId` defaults to the SPL Token program.
+   * Pass the mint owner for Token-2022 mints.
    */
   async prepareCreateDynamicRewardPoolInstructions(
     {
@@ -692,6 +735,12 @@ export class SolanaStakingClient {
     };
   }
 
+  /**
+   * Builds the `claimRewards` instruction for the fixed or dynamic program and returns `{ ixs }` without creating
+   * the reward entry; dynamic pools fetch the governor when omitted. `extParams` is only read for the invoker
+   * public key; nothing is signed or sent. `tokenProgramId` defaults to the SPL Token program; pass the mint
+   * owner for Token-2022 mints.
+   */
   async prepareClaimRewardsInstructions(
     {
       rewardPoolNonce,
@@ -744,6 +793,11 @@ export class SolanaStakingClient {
     };
   }
 
+  /**
+   * Builds the treasury ATA instruction when needed, then the `fund_pool` instruction, and returns `{ ixs }`.
+   * `extParams` is only read for the invoker public key; nothing is signed or sent.
+   * `tokenProgramId` defaults to the SPL Token program. Pass the mint owner for Token-2022 mints.
+   */
   async prepareFundPoolInstructions(
     {
       amount,
@@ -804,6 +858,11 @@ export class SolanaStakingClient {
     };
   }
 
+  /**
+   * Builds the `clawback` instruction for an expired fixed reward pool and returns `{ ixs }`.
+   * `extParams` is only read for the invoker public key; nothing is signed or sent.
+   * `tokenProgramId` defaults to the SPL Token program. Pass the mint owner for Token-2022 mints.
+   */
   async prepareClawbackInstructions(
     { nonce, rewardMint, stakePool, tokenProgramId = TOKEN_PROGRAM_ID }: ClawbackRewardPoolArgs,
     extParams: IInteractExt,
@@ -840,6 +899,10 @@ export class SolanaStakingClient {
     };
   }
 
+  /**
+   * Builds the `create_entry` instruction for the selected reward program and returns `{ ixs }`, using the invoker
+   * or `extParams.authority` as staker. `extParams` is only read for the invoker public key; nothing is signed or sent.
+   */
   async prepareCreateRewardEntryInstructions(
     { stakePool, rewardPoolNonce, depositNonce, rewardMint, rewardPoolType = "fixed" }: CreateRewardEntryArgs,
     extParams: IInteractWithAurhorityExt,
@@ -875,6 +938,10 @@ export class SolanaStakingClient {
     };
   }
 
+  /**
+   * Builds the `close_entry` instruction for the selected reward program and returns `{ ixs }`.
+   * `extParams` is only read for the invoker public key; nothing is signed or sent.
+   */
   async prepareCloseRewardEntryInstructions(
     { stakePool, rewardPoolNonce, depositNonce, rewardMint, rewardPoolType = "fixed" }: CreateRewardEntryArgs,
     extParams: IInteractExt,
@@ -904,6 +971,11 @@ export class SolanaStakingClient {
     };
   }
 
+  /**
+   * Builds the `create_fund_delegate` instruction and returns `{ ixs, tokenAccount }`; it fetches the reward
+   * pool mint when omitted. `extParams` is only read for the invoker public key; nothing is signed or sent.
+   * `tokenProgramId` defaults to the SPL Token program. Pass the mint owner for Token-2022 mints.
+   */
   async prepareCreateFundDelegateInstructions(
     { rewardPool, startTs, period, expiryTs, mint, tokenProgramId = TOKEN_PROGRAM_ID }: CreateFundDelegateArgs,
     extParams: IInteractExt,
@@ -940,6 +1012,10 @@ export class SolanaStakingClient {
     };
   }
 
+  /**
+   * Builds the `update_pool` instruction for a fixed reward pool and returns `{ ixs }`.
+   * `extParams` is only read for the invoker public key; nothing is signed or sent.
+   */
   async prepareUpdateRewardPoolInstructions(
     { rewardPool, rewardAmount, rewardPeriod, stakePool }: UpdateRewardPoolArgs,
     extParams: IInteractExt,
