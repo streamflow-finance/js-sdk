@@ -137,7 +137,7 @@ describe("createContinuousStakePool()", () => {
         tokenProgramId: TOKEN_PROGRAM_ID,
         freezeStakeMint: null,
       },
-      { invoker },
+      { invoker: { publicKey: invoker.publicKey } },
     );
     expect(rewardPoolSpy).toHaveBeenCalledWith(
       {
@@ -146,7 +146,7 @@ describe("createContinuousStakePool()", () => {
         nonce: REWARD_POOL_NONCE,
         tokenProgramId: TOKEN_PROGRAM_ID,
       },
-      { invoker },
+      { invoker: { publicKey: invoker.publicKey } },
     );
     expect(fundDelegateSpy).toHaveBeenCalledWith(
       {
@@ -157,7 +157,7 @@ describe("createContinuousStakePool()", () => {
         expiryTs: params.fundDelegate.expiryTs,
         tokenProgramId: TOKEN_PROGRAM_ID,
       },
-      { invoker },
+      { invoker: { publicKey: invoker.publicKey } },
     );
 
     const [seedStakeArgs] = seedStakeSpy.mock.calls[0]!;
@@ -179,7 +179,7 @@ describe("createContinuousStakePool()", () => {
         rewardPoolType: "dynamic",
         tokenProgramId: TOKEN_PROGRAM_ID,
       },
-      { invoker },
+      { invoker: { publicKey: invoker.publicKey } },
     );
   });
 

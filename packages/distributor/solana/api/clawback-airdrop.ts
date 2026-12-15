@@ -1,6 +1,7 @@
-import { type IInteractExt } from "../types.js";
+import { normalizeInvoker } from "@streamflow/common";
+
 import type { Env, InstructionResult, Invoker } from "./types.js";
-import { createClientFromEnv, normalizeInvoker } from "./types.js";
+import { createClientFromEnv } from "./types.js";
 
 /** Clawback input: the distributor address. */
 export interface IClawbackAirdropParams {
@@ -21,7 +22,7 @@ export async function clawbackAirdrop(
 
   const ixs = await client.prepareClawbackInstructions(
     { id: params.distributorAddress },
-    { invoker: normalizeInvoker(invoker) as IInteractExt["invoker"] },
+    { invoker: normalizeInvoker(invoker) },
   );
 
   return { instructions: ixs };

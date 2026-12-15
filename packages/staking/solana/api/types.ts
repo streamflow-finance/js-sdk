@@ -10,7 +10,9 @@ import { ICluster } from "@streamflow/common";
 import type BN from "bn.js";
 
 import { SolanaStakingClient } from "../client.js";
-import type { ClawbackRewardPoolArgs, CreateStakePoolArgs, FundPoolArgs, IInteractExt } from "../types.js";
+import type { ClawbackRewardPoolArgs, CreateStakePoolArgs, FundPoolArgs } from "../types.js";
+
+export type { Invoker } from "@streamflow/common";
 
 type ProgramIds = {
   stakePool?: string;
@@ -34,9 +36,6 @@ type EnvWithRpcUrl = EnvBase & { rpcUrl: string; cluster?: ICluster };
 
 /** Client, connection, or RPC URL the helpers use to build instructions. */
 export type Env = EnvWithClient | EnvWithConnection | EnvWithRpcUrl;
-
-/** Keypair or wallet adapter that supplies the authority and payer public key. */
-export type Invoker = IInteractExt["invoker"];
 
 /** Instruction groups a flow returns, in the order you send them. */
 export interface InstructionGroupsResult {

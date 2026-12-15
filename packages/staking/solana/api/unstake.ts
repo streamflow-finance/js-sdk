@@ -1,5 +1,5 @@
 import { type PublicKey } from "@solana/web3.js";
-import { pk } from "@streamflow/common";
+import { normalizeInvoker, pk } from "@streamflow/common";
 
 import { createClientFromEnv, type Env, type InstructionResult, type Invoker } from "./types.js";
 
@@ -27,7 +27,7 @@ export async function unstake(params: IUnstakeParams, invoker: Invoker, env: Env
       tokenProgramId: params.tokenProgramId && pk(params.tokenProgramId),
       shouldClose: params.shouldClose ?? false,
     },
-    { invoker },
+    { invoker: normalizeInvoker(invoker) },
   );
 
   return { instructions: ixs };

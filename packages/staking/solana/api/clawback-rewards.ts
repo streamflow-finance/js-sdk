@@ -1,4 +1,4 @@
-import { pk } from "@streamflow/common";
+import { normalizeInvoker, pk } from "@streamflow/common";
 
 import type { ClawbackRewardsParams, Env, InstructionGroupsResult, Invoker } from "./types.js";
 import { createClientFromEnv } from "./types.js";
@@ -14,7 +14,7 @@ export async function clawbackRewards(
 ): Promise<InstructionGroupsResult> {
   const client = createClientFromEnv(env);
 
-  const { ixs } = await client.prepareClawbackInstructions(params, { invoker });
+  const { ixs } = await client.prepareClawbackInstructions(params, { invoker: normalizeInvoker(invoker) });
 
   return { instructionGroups: [ixs], stakePool: pk(params.stakePool) };
 }

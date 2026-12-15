@@ -158,8 +158,8 @@ describe("createFundedStakePool()", () => {
 
     await createFundedStakePool(makeParams(), invoker, makeEnv());
 
-    expect(mockPrepareCreateStakePool.mock.calls[0]?.[1]).toEqual({ invoker });
-    expect(mockPrepareCreateRewardPool.mock.calls[0]?.[1]).toEqual({ invoker });
-    expect(mockPrepareFundPool.mock.calls[0]?.[1]).toEqual({ invoker });
+    expect(mockPrepareCreateStakePool.mock.calls[0]?.[1]).toEqual({ invoker: { publicKey: invoker.publicKey } });
+    expect(mockPrepareCreateRewardPool.mock.calls[0]?.[1]).toEqual({ invoker: { publicKey: invoker.publicKey } });
+    expect(mockPrepareFundPool.mock.calls[0]?.[1]).toEqual({ invoker: { publicKey: invoker.publicKey } });
   });
 });
