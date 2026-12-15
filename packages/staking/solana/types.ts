@@ -25,6 +25,14 @@ export interface IInteractWithAurhorityExt extends IInteractExt {
   authority?: PublicKey;
 }
 
+export interface IPrepareInteractExt extends Omit<IInteractExt, "invoker"> {
+  invoker: { publicKey: PublicKey | null };
+}
+
+export interface IPrepareInteractWithAurhorityExt extends Omit<IInteractWithAurhorityExt, "invoker"> {
+  invoker: { publicKey: PublicKey | null };
+}
+
 export interface BaseStakePoolArgs {
   stakePool: Address;
   stakePoolMint: Address;

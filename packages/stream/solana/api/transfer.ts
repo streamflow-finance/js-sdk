@@ -1,6 +1,8 @@
+import { normalizeInvoker } from "@streamflow/common";
+
 import type { ITransferData } from "../types.js";
 import type { Env, InstructionResult, Invoker } from "./types.js";
-import { createClientFromEnv, normalizeInvoker } from "./types.js";
+import { createClientFromEnv } from "./types.js";
 
 /**
  * Prepare transfer instructions.

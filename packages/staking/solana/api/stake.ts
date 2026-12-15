@@ -1,6 +1,6 @@
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { type PublicKey } from "@solana/web3.js";
-import { checkOrCreateAtaBatch, invariant, pk } from "@streamflow/common";
+import { checkOrCreateAtaBatch, invariant, normalizeInvoker, pk } from "@streamflow/common";
 import type BN from "bn.js";
 
 import { type SolanaStakingClient } from "../client.js";
@@ -39,7 +39,8 @@ async function findNextFreeNonce(
  */
 export async function stake(params: IStakeParams, invoker: Invoker, env: Env): Promise<InstructionResult> {
   const client = createClientFromEnv(env);
-  const authority = invoker.publicKey;
+  const normalizedInvoker = normalizeInvoker(invoker);
+  const authority = normalizedInvoker.publicKey;
   invariant(authority, "Invoker publicKey is not available");
   const stakePool = pk(params.stakePool);
   const stakePoolMint = pk(params.stakePoolMint);
@@ -49,12 +50,12 @@ export async function stake(params: IStakeParams, invoker: Invoker, env: Env): P
 
   const tokenAccountInstructions = (
     await Promise.all([
-      checkOrCreateAtaBatch(client.connection, [authority], stakePoolMint, invoker, tokenProgramId),
-      checkOrCreateAtaBatch(client.connection, [authority], stakeMint, invoker, tokenProgramId),
+      checkOrCreateAtaBatch(client.connection, [authority], stakePoolMint, normalizedInvoker, tokenProgramId),
+      checkOrCreateAtaBatch(client.connection, [authority], stakeMint, normalizedInvoker, tokenProgramId),
     ])
   ).flat();
 
-  const extParams = { invoker };
+  const extParams = { invoker: normalizedInvoker };
 
   const { ixs: stakeInstructions } = await client.prepareStakeInstructions(
     {

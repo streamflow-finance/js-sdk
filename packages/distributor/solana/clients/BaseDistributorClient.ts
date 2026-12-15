@@ -64,6 +64,8 @@ import type {
   IGetClaimData,
   IGetDistributors,
   IInteractExt,
+  IPrepareCreateExt,
+  IPrepareInteractExt,
   IRequestClawbackData,
   ISearchDistributors,
   IWithdrawClawbackRequestData,
@@ -163,7 +165,7 @@ export default abstract class BaseDistributorClient {
 
   public async prepareCreateInstructions(
     data: ICreateDistributorData | ICreateAlignedDistributorData,
-    extParams: ITransactionExtResolved<ICreateExt>,
+    extParams: ITransactionExtResolved<IPrepareCreateExt>,
   ): Promise<{ distributorPublicKey: PublicKey; ixs: TransactionInstruction[] }> {
     if (!extParams.invoker.publicKey) {
       throw new Error("Invoker's PublicKey is not available, check passed wallet adapter!");
@@ -313,7 +315,7 @@ export default abstract class BaseDistributorClient {
    */
   public async prepareClaimInstructions(
     data: IClaimData,
-    extParams: ITransactionExtResolved<IInteractExt>,
+    extParams: ITransactionExtResolved<IPrepareInteractExt>,
   ): Promise<TransactionInstruction[]>;
 
   /**
@@ -321,12 +323,12 @@ export default abstract class BaseDistributorClient {
    */
   public async prepareClaimInstructions(
     data: IClaimData,
-    extParams: ITransactionExtResolved<IInteractExt>,
+    extParams: ITransactionExtResolved<IPrepareInteractExt>,
     _serviceTransfer?: unknown,
   ): Promise<TransactionInstruction[]>;
   public async prepareClaimInstructions(
     data: IClaimData,
-    extParams: ITransactionExtResolved<IInteractExt>,
+    extParams: ITransactionExtResolved<IPrepareInteractExt>,
     _serviceTransfer?: unknown,
   ): Promise<TransactionInstruction[]> {
     if (!extParams.invoker.publicKey) {
@@ -482,7 +484,7 @@ export default abstract class BaseDistributorClient {
 
   public async prepareCloseClaimInstructions(
     data: ICloseClaimData,
-    extParams: ITransactionExtResolved<IInteractExt>,
+    extParams: ITransactionExtResolved<IPrepareInteractExt>,
   ): Promise<TransactionInstruction[]> {
     if (!extParams.invoker.publicKey) {
       throw new Error("Invoker's PublicKey is not available, check passed wallet adapter!");
@@ -545,7 +547,7 @@ export default abstract class BaseDistributorClient {
 
   public async prepareEnableKycInstructions(
     data: IEnableKycData,
-    extParams: ITransactionExtResolved<IInteractExt>,
+    extParams: ITransactionExtResolved<IPrepareInteractExt>,
   ): Promise<TransactionInstruction[]> {
     if (!extParams.invoker.publicKey) {
       throw new Error("Invoker's PublicKey is not available, check passed wallet adapter!");
@@ -594,7 +596,7 @@ export default abstract class BaseDistributorClient {
 
   public async prepareDisableKycInstructions(
     data: IDisableKycData,
-    extParams: ITransactionExtResolved<IInteractExt>,
+    extParams: ITransactionExtResolved<IPrepareInteractExt>,
   ): Promise<TransactionInstruction[]> {
     if (!extParams.invoker.publicKey) {
       throw new Error("Invoker's PublicKey is not available, check passed wallet adapter!");
@@ -617,7 +619,7 @@ export default abstract class BaseDistributorClient {
 
   public async prepareClawbackInstructions(
     data: IClawbackData,
-    extParams: ITransactionExtResolved<IInteractExt>,
+    extParams: ITransactionExtResolved<IPrepareInteractExt>,
   ): Promise<TransactionInstruction[]> {
     if (!extParams.invoker.publicKey) {
       throw new Error("Invoker's PublicKey is not available, check passed wallet adapter!");
@@ -714,7 +716,7 @@ export default abstract class BaseDistributorClient {
 
   public async prepareRequestClawbackInstructions(
     data: IRequestClawbackData,
-    extParams: ITransactionExtResolved<IInteractExt>,
+    extParams: ITransactionExtResolved<IPrepareInteractExt>,
   ): Promise<TransactionInstruction[]> {
     if (!extParams.invoker.publicKey) {
       throw new Error("Invoker's PublicKey is not available, check passed wallet adapter!");
@@ -767,7 +769,7 @@ export default abstract class BaseDistributorClient {
 
   public async prepareWithdrawClawbackRequestInstructions(
     data: IWithdrawClawbackRequestData,
-    extParams: ITransactionExtResolved<IInteractExt>,
+    extParams: ITransactionExtResolved<IPrepareInteractExt>,
   ): Promise<TransactionInstruction[]> {
     if (!extParams.invoker.publicKey) {
       throw new Error("Invoker's PublicKey is not available, check passed wallet adapter!");

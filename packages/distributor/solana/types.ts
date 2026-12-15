@@ -72,6 +72,14 @@ export interface ICreateExt extends IInteractExt {
   isNative?: boolean;
 }
 
+export interface IPrepareInteractExt extends Omit<IInteractExt, "invoker"> {
+  invoker: { publicKey: PublicKey | null };
+}
+
+export interface IPrepareCreateExt extends Omit<ICreateExt, "invoker"> {
+  invoker: { publicKey: PublicKey | null };
+}
+
 export interface ICreateDistributorData {
   mint: string;
   version: number;

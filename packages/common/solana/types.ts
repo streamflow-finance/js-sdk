@@ -51,10 +51,15 @@ export type ITransactionExtResolved<T extends ITransactionExt = ITransactionExt>
   [AK in keyof KeysNotOfA<T, ITransactionExt>]: T[AK];
 } & ITransactionExtResolvedValues;
 
+/**
+ * Anything that exposes a public key (a `Keypair`, a wallet adapter, or a plain object); enough to build instructions, signing needs a signer.
+ */
+export type Invoker = {
+  publicKey: string | PublicKey | null;
+};
+
 export interface IInteractExt extends ITransactionExt {
-  invoker: {
-    publicKey: string | PublicKey | null;
-  };
+  invoker: Invoker;
 }
 
 export interface Account {

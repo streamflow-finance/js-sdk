@@ -74,6 +74,8 @@ import type {
   FundPoolArgs,
   IInteractExt,
   IInteractWithAurhorityExt,
+  IPrepareInteractExt,
+  IPrepareInteractWithAurhorityExt,
   RewardEntry,
   RewardPool,
   SeedStakeArgs,
@@ -272,7 +274,7 @@ export class SolanaStakingClient {
       nonce,
       tokenProgramId = TOKEN_PROGRAM_ID,
     }: CreateStakePoolArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ) {
     const { stakePoolProgram } = this.programs;
     const creator = extParams.invoker.publicKey;
@@ -344,7 +346,7 @@ export class SolanaStakingClient {
 
   async prepareStakeAndCreateEntriesInstructions(
     data: StakeAndCreateEntriesArgs,
-    extParams: IInteractWithAurhorityExt,
+    extParams: IPrepareInteractWithAurhorityExt,
   ): Promise<{
     ixs: TransactionInstruction[];
   }> {
@@ -371,7 +373,7 @@ export class SolanaStakingClient {
 
   async prepareStakeInstructions(
     { nonce, amount, duration, stakePool, stakePoolMint, tokenProgramId = TOKEN_PROGRAM_ID }: StakeArgs,
-    extParams: IInteractWithAurhorityExt,
+    extParams: IPrepareInteractWithAurhorityExt,
   ): Promise<{
     ixs: TransactionInstruction[];
   }> {
@@ -408,7 +410,7 @@ export class SolanaStakingClient {
       tokenProgramId = TOKEN_PROGRAM_ID,
       isNative = false,
     }: SeedStakeArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ): Promise<{
     ixs: TransactionInstruction[];
   }> {
@@ -485,7 +487,7 @@ export class SolanaStakingClient {
 
   async prepareUnstakeAndClaimInstructions(
     data: UnstakeAndClaimArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ): Promise<{
     ixs: TransactionInstruction[];
   }> {
@@ -534,7 +536,7 @@ export class SolanaStakingClient {
 
   async prepareUnstakeAndCloseInstructions(
     data: UnstakeAndCloseArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ): Promise<{
     ixs: TransactionInstruction[];
   }> {
@@ -561,7 +563,7 @@ export class SolanaStakingClient {
 
   async prepareUnstakeInstructions(
     { stakePool, stakePoolMint, nonce, tokenProgramId = TOKEN_PROGRAM_ID, shouldClose = false }: UnstakeArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ): Promise<{
     ixs: TransactionInstruction[];
   }> {
@@ -593,7 +595,7 @@ export class SolanaStakingClient {
     };
   }
 
-  async prepareCloseStakeEntryInstructions({ stakePool, nonce }: CloseStakeEntryArgs, extParams: IInteractExt) {
+  async prepareCloseStakeEntryInstructions({ stakePool, nonce }: CloseStakeEntryArgs, extParams: IPrepareInteractExt) {
     const { stakePoolProgram } = this.programs;
     const staker = extParams.invoker.publicKey;
     invariant(staker, "Undefined invoker publicKey");
@@ -630,7 +632,7 @@ export class SolanaStakingClient {
       lastClaimPeriodOpt,
       tokenProgramId = TOKEN_PROGRAM_ID,
     }: CreateRewardPoolArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ) {
     const { rewardPoolProgram } = this.programs;
     const creator = extParams.invoker.publicKey;
@@ -662,7 +664,7 @@ export class SolanaStakingClient {
       governor,
       tokenProgramId = TOKEN_PROGRAM_ID,
     }: CreateDynamicRewardPoolArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ) {
     const { rewardPoolDynamicProgram } = this.programs;
     const creator = extParams.invoker.publicKey;
@@ -705,7 +707,7 @@ export class SolanaStakingClient {
       governor,
       vote,
     }: ClaimRewardPoolArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ) {
     const rewardPoolProgram = this.getRewardProgram(rewardPoolType);
     const { stakePoolProgram } = this.programs;
@@ -760,7 +762,7 @@ export class SolanaStakingClient {
       nonce,
       rewardPoolType = "fixed",
     }: FundPoolArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ) {
     const rewardPoolProgram = this.getRewardProgram(rewardPoolType);
     const staker = extParams.invoker.publicKey;
@@ -812,7 +814,7 @@ export class SolanaStakingClient {
 
   async prepareClawbackInstructions(
     { nonce, rewardMint, stakePool, tokenProgramId = TOKEN_PROGRAM_ID }: ClawbackRewardPoolArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ) {
     const { rewardPoolProgram } = this.programs;
     const authority = extParams.invoker.publicKey;
@@ -848,7 +850,7 @@ export class SolanaStakingClient {
 
   async prepareCreateRewardEntryInstructions(
     { stakePool, rewardPoolNonce, depositNonce, rewardMint, rewardPoolType = "fixed" }: CreateRewardEntryArgs,
-    extParams: IInteractWithAurhorityExt,
+    extParams: IPrepareInteractWithAurhorityExt,
   ) {
     const rewardPoolProgram = this.getRewardProgram(rewardPoolType);
     const { stakePoolProgram } = this.programs;
@@ -883,7 +885,7 @@ export class SolanaStakingClient {
 
   async prepareCloseRewardEntryInstructions(
     { stakePool, rewardPoolNonce, depositNonce, rewardMint, rewardPoolType = "fixed" }: CreateRewardEntryArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ) {
     const rewardPoolProgram = this.getRewardProgram(rewardPoolType);
     const staker = extParams.invoker.publicKey;
@@ -913,7 +915,7 @@ export class SolanaStakingClient {
   /** Fetches the reward pool mint when omitted. */
   async prepareCreateFundDelegateInstructions(
     { rewardPool, startTs, period, expiryTs, mint, tokenProgramId = TOKEN_PROGRAM_ID }: CreateFundDelegateArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ): Promise<CreateFundDelegatePrepareResult> {
     const { rewardPoolDynamicProgram } = this.programs;
     const authority = extParams.invoker.publicKey;
@@ -949,7 +951,7 @@ export class SolanaStakingClient {
 
   async prepareUpdateRewardPoolInstructions(
     { rewardPool, rewardAmount, rewardPeriod, stakePool }: UpdateRewardPoolArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ) {
     const { rewardPoolProgram } = this.programs;
     const invoker = extParams.invoker.publicKey;

@@ -1,6 +1,6 @@
 import { getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { type PublicKey } from "@solana/web3.js";
-import { checkOrCreateAtaBatch, invariant, pk } from "@streamflow/common";
+import { checkOrCreateAtaBatch, invariant, normalizeInvoker, pk } from "@streamflow/common";
 
 import { deriveRewardPoolPDA, deriveStakeEntryPDA } from "../lib/derive-accounts.js";
 import {
@@ -34,7 +34,8 @@ export async function claimRewards(
   env: Env,
 ): Promise<InstructionResult> {
   const client = createClientFromEnv(env);
-  const authority = invoker.publicKey;
+  const normalizedInvoker = normalizeInvoker(invoker);
+  const authority = normalizedInvoker.publicKey;
   invariant(authority, "Invoker publicKey is not available");
   const stakePool = pk(params.stakePool);
   const stakePoolMint = pk(params.stakePoolMint);
@@ -44,7 +45,7 @@ export async function claimRewards(
     authority,
     params.depositNonce,
   );
-  const extParams = { invoker };
+  const extParams = { invoker: normalizedInvoker };
 
   const instructions = (
     await Promise.all(
@@ -52,7 +53,13 @@ export async function claimRewards(
         const rewardMint = pk(rewardPool.mint);
         const tokenProgramId = pk(rewardPool.tokenProgramId ?? params.tokenProgramId ?? TOKEN_PROGRAM_ID);
         const rewardPoolType = rewardPool.rewardPoolType ?? "fixed";
-        const ixs = await checkOrCreateAtaBatch(client.connection, [authority], rewardMint, invoker, tokenProgramId);
+        const ixs = await checkOrCreateAtaBatch(
+          client.connection,
+          [authority],
+          rewardMint,
+          normalizedInvoker,
+          tokenProgramId,
+        );
 
         switch (rewardPoolType) {
           case "fixed": {
