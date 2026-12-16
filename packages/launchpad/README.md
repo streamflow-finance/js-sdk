@@ -54,7 +54,7 @@ const client = new SolanaLaunchpadClient({
 
 ```typescript
 
-await client.searchLaunchpad({ baseMint, quoteMint }) // both mint parameters are optional.
+await client.searchLaunchpads({ baseMint, quoteMint }) // both mint parameters are optional.
 
 await client.getLaunchpad(id) // fetch specific Launchpad by its ID.
 

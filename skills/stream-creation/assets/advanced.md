@@ -36,7 +36,7 @@ Deep reference on how lock and vesting params differ at the protocol and on-chai
 | `canTopup` | always `false` | user-controlled in `createVesting`, default `false`; always `false` in `createVestingBatch` |
 | `transferableBySender` | always `false` | user-controlled |
 | `transferableByRecipient` | configurable | user-controlled |
-| `amountPerPeriod` | `BN(1)` (dust) | `divCeil(remaining, periods)` |
+| `amountPerPeriod` | `BN(1)` (non-zero, unused) | `divCeil(remaining, periods)` |
 | `cliffAmount` (recipient) | `amount` | from user input or `BN(0)` |
 
 ---

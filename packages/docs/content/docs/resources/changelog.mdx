@@ -1,0 +1,107 @@
+---
+title: Changelog
+description: Version history and release notes for the Streamflow JS SDK.
+---
+
+All packages in the monorepo are versioned together - a single version applies to all `@streamflow/*` packages.
+
+Full history: [GitHub Releases](https://github.com/streamflow-finance/js-sdk/releases) · [npm](https://www.npmjs.com/package/@streamflow/stream?activeTab=versions)
+
+{/* RELEASES_START */}
+
+## v13.5.0 — Latest <small>November 24, 2026</small>
+
+Two bugs make native-SOL stream creates fail on mainnet today. Both happen when the SDK builds the instructions that move SOL into the sender's wrapped-SOL (WSOL) account before the stream is created. This PR fixes both, so the SDK wraps exactly what the program charges.
+
+## Problems
+
+### 1. Native-SOL token locks are wrapped short and fail with `InsufficientFunds`
+
+For a native-SOL create, the SDK wraps `amount × (1 + fee%)` and the program then takes `amount + token fee` from that WSOL account. The SDK sized the fee with `getTotalFee(partner ?? sender)`, which is wrong in two ways:
+
+- **Wrong rate.** It always used the row's stream fee (`token_fee_percent`, 0.19% on mainnet). The program charges a _strict token lock_ the row's lock fee instead (`token_lock_token_fee_percent`, 0.5%), in `create.rs`. Every token lock created by the app is strict (`cliff = start`, `cliffAmount = amount`, `period = 1`), so its wrap is about 0.31% short.
+- **Wrong row.** It picked the row from `partner` (the referrer). The program never prices from `partner`; `partner` only takes a share. The program (`resolve_vesting_partner`) resolves the row from the sender and the create's `partnerLink`, the first remaining account, following the partner oracle's rules for signing partners and `PartnerLink` accounts. Its order is the sender's own row, then the partner's row, then the default row.
+
+The program checks `sender_tokens.amount >= net + fee` and returns `InsufficientFunds` otherwise. Unless the sender already holds enough spare WSOL, the create fails. This started once the default row's lock fee was raised above the stream fee; while both were 0.19%, the old wrap happened to be exact.
+
+Two more details the wrap has to match:
+
+- **`start: 0`.** With `start: 0` the program sets both `start` and `cliff` to the current time, so a full-cliff lock with `start: 0` is strict too.
+- **Aligned (price-based) creates.** These never pay the lock fee. The aligned-unlocks program rejects any cliff (`CliffNotSupported`, `programs/aligned-unlocks/src/instructions/create.rs:148`), so they always reach the stream program with `cliff_amount = 0`, and that is never strict.
+
+### 2. The WSOL account is created twice for senders without a `partner`
+
+`buildCreateMultipleTransactionInstructions` falls back to the sender as `partner`. Its separate prepare step then creates the sender's WSOL token account. Since #348 moved wrapping into each create transaction, `prepareWrappedAccount` creates that same account again.
+
+Both use the non-idempotent `createAssociatedTokenAccountInstruction`. `createMultiple` sends the prepare transaction first, so the create transaction then fails with `IllegalOwner` ("Provided owner is not allowed"). This hits any native-SOL create, vesting or lock, from a wallet with no `partner` and no existing WSOL account.
+
+## Fixes
+
+**`@streamflow/stream`**
+
+- **New `isStrictTokenLockCreate()`** in `contractUtils.ts`: a port of the program's `is_strict_token_lock` for a create's own params, including the `start: 0` rule. The existing `isTokenLock()` can't be reused: it classifies decoded streams and treats price-based locks as locks, and the program doesn't.
+- **New `getCreateFeeRates()`** (private) in `StreamClient.ts`: picks the fee row the same way `resolve_vesting_partner` does, including how the partner oracle resolves `PartnerLink` accounts. The `PartnerLink` Anchor discriminator is hard-coded, because the bundled partner-oracle IDL doesn't define that account. `partner` is never used.
+- **All three wrap sites** use the program's rate (the lock rate for strict locks, the stream rate otherwise): `buildCreateTransactionInstructions`, `buildCreateMultipleTransactionInstructions` and `prepareCreateUncheckedInstructions`.
+- **One fee-table read.** `getFees()` is split into one fee-table fetch plus an in-memory lookup. A create reads the 10 KB oracle account once, and a batch chooses its rates once for all recipients. Before, each recipient took two reads.
+
+**`@streamflow/common`**
+
+- `prepareWrappedAccount()` creates a missing WSOL account with `createAssociatedTokenAccountIdempotentInstruction`, so an earlier creation of the same account is harmless. The existence check stays, so an existing account still gets no create instruction. The distributor's caller of `prepareWrappedAccount` is unaffected.
+- Added the package's missing `test` script (`vitest run --passWithNoTests`, as in the other packages) so its tests run under `lerna run test`.
+
+## Before / after
+
+| Create                                                                | Before                                                 | After                                                            |
+| --------------------------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------- |
+| Native strict time lock, mainnet default row                          | Wrap +0.19%, program charges 0.5%: `InsufficientFunds` | Wrap +0.5%: succeeds                                             |
+| Native strict lock with `start: 0`                                    | Counted as non-strict: wrap short                      | Strict: wrap +0.5%                                               |
+| Native create from a wallet with no `partner` and no WSOL account     | Second account creation fails: `IllegalOwner`          | Idempotent creation: succeeds                                    |
+| Native cancelable stream / vesting                                    | Wrap +0.19% (correct by coincidence)                   | Wrap +0.19%                                                      |
+| Native aligned create                                                 | Wrap +0.19%                                            | Wrap +0.19% (aligned creates have no cliff, so are never strict) |
+| Referrer passed as `partner` with its own row                         | Priced from the referrer's row                         | Priced from sender row → default row, as the program does        |
+| Subscription partner via `partnerLink` (signing key or `PartnerLink`) | Ignored: priced from `partner` or the sender           | Priced from the partner's row, as the program does               |
+| Batch of N native recipients                                          | 2 fee-table reads per recipient                        | 1 read per batch                                                 |
+
+## Verification
+
+All runs below are mainnet simulations (`simulateTransaction`, `sigVerify: false`) from a real wallet with 21 SOL and no WSOL account, creating a 0.1 SOL lock. In each one the prepare step and the create ran in sequence in a single transaction, the state the second `createMultiple` transaction sees.
+
+| SDK                                       | Result                                                                                 |
+| ----------------------------------------- | -------------------------------------------------------------------------------------- |
+| 13.4.0 as shipped                         | `IllegalOwner` on the duplicate WSOL account creation                                  |
+| Only the wrap amount fixed                | `IllegalOwner`                                                                         |
+| Only the account creation idempotent      | `InsufficientFunds`; program logs `Streamflow fees: 0.16 SOL, 0.25 SOL, 0.0005 Tokens` |
+| This branch, strict time lock             | Succeeds; wrap 100,500,000 lamports, fee 0.0005 SOL                                    |
+| This branch, `start: 0` full-cliff lock   | Succeeds; wrap 100,500,000 lamports                                                    |
+| This branch, cancelable stream            | Succeeds; wrap 100,190,000 lamports, fee 0.00019 SOL                                   |
+| This branch, aligned create (`cliff = 0`) | Succeeds; wrap 100,190,000 lamports, fee 0.00019 SOL                                   |
+| Aligned create with any cliff             | Rejected by the aligned program: `CliffNotSupported`                                   |
+
+Tests:
+
+- **`contractUtils.spec.ts`:** a decision table for `isStrictTokenLockCreate`, covering full cliff, one unit short, last unit 2 s after the cliff, each disqualifying permission, cliff above the deposit, `start: 0` with and without a cliff, and no cliff with a future start.
+- **`streamClient.spec.ts`:** native wrap-fee cases:
+  - lock vs stream rate, and `start: 0`;
+  - the sender row before a signing link;
+  - a signing link's row;
+  - `PartnerLink` and other oracle-owned accounts resolved the way the partner oracle resolves them;
+  - a referrer ignored;
+  - one fee-table read for a 3-recipient batch.
+- **`common/__tests__/solana/instructions.spec.ts`:** the WSOL account creation is idempotent, and an existing account gets no create instruction.
+- **Results:** stream 156, common 2 and distributor 6 tests pass. `pnpm tsc:lint`, the build and `prettier --check` are clean. ESLint reports 0 errors; its warnings were all there before.
+
+## Versioning
+
+All packages go from 13.4.0 to 13.5.0 in lockstep. It's a minor bump because `isStrictTokenLockCreate` is a new public export (re-exported through `stream/solana/index.ts`). There are no breaking changes: method signatures and the instructions the SDK builds stay the same, apart from the wrap amount and the idempotent account creation.
+
+Consumers pick the fix up by bumping `@streamflow/stream` and `@streamflow/common`, with no code changes.
+
+## v13.4.0 <small>September 1, 2026</small>
+
+- feat: support update name in stream
+
+{/* RELEASES_END */}
+
+## Earlier versions
+
+See [GitHub Releases](https://github.com/streamflow-finance/js-sdk/releases) for the full history.

@@ -13,5 +13,5 @@
     "noUncheckedIndexedAccess": true
   },
   "include": ["./**/*.ts", "./**/*.tsx", "./**/*.d.ts", "*.ts"],
-  "exclude": ["dist", "node_modules", "examples"]
+  "exclude": ["dist", "node_modules", "examples", "packages/docs"]
 }

@@ -223,7 +223,7 @@ const duration = new BN(86400 * 2) // 2 days, must be in the range of stakePool'
 await client.stake({ nonce, amount, duration, stakePool, stakePoolMint }, extParams);
 
 // Create Reward Entry to track rewards, call instruction for every reward pool on `stake`
-await client.createRewardEntry({ stakePool, rewardPoolNonce, depositNonce: nonce, rewardMint }, extParams);
+await client.createRewardEntry({ stakePool, stakePoolMint, rewardPoolNonce, depositNonce: nonce, rewardMint }, extParams);
 ```
 
 > [!WARNING]
@@ -236,8 +236,8 @@ const nonce = 1;
 const stakeIxs = await client.prepareStakeInstructions({ nonce, amount, duration, stakePool, stakePoolMint }, extParams);
 const rewardPoolNonce1 = 0;
 const rewardPoolNonce2 = 1;
-const reward1Ixs = await this.prepareCreateRewardEntryInstructions({ stakePool, rewardPoolNonce: rewardPoolNonce1, depositNonce: nonce, rewardMint }, extParams);
-const reward2Ixs = await this.prepareCreateRewardEntryInstructions({ stakePool, rewardPoolNonce: rewardPoolNonce2, depositNonce: nonce, rewardMint }, extParams);
+const reward1Ixs = await client.prepareCreateRewardEntryInstructions({ stakePool, stakePoolMint, rewardPoolNonce: rewardPoolNonce1, depositNonce: nonce, rewardMint }, extParams);
+const reward2Ixs = await client.prepareCreateRewardEntryInstructions({ stakePool, stakePoolMint, rewardPoolNonce: rewardPoolNonce2, depositNonce: nonce, rewardMint }, extParams);
 
 await client.execute([...stakeIxs, ...reward1Ixs, ...reward2Ixs, ], extParams);
 ```
@@ -257,10 +257,10 @@ await client.execute([...stakeIxs, ...reward1Ixs, ...reward2Ixs, ], extParams);
   If stake entry with the same nonce already exists, it is required to pick a vacant one
  */ 
 const nonce = 0; // 
-await client.unstake({ stakePool, stakePoolMint, nonce });
+await client.unstake({ stakePool, stakePoolMint, nonce }, extParams);
 
 // Done separately, returns rent fee back to the user
-await client.closeStakeEntry({ stakePool, nonce })
+await client.closeStakeEntry({ stakePool, nonce }, extParams);
 ```
 
 #### Claim a reward
@@ -268,12 +268,16 @@ Since each stake entry can produce multiple rewards (single claim per each rewar
 can be triggered for every reward pool separately.
 
 ```typescript
-await client.claimRewards({
-  rewardPoolNonce,
-  depositNonce,
-  stakePool,
-  rewardMint,
-});
+await client.claimRewards(
+  {
+    rewardPoolNonce,
+    depositNonce,
+    stakePool,
+    stakePoolMint,
+    rewardMint,
+  },
+  extParams,
+);
 ```
 
 > [!Note]
