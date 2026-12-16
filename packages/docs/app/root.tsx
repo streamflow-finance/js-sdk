@@ -12,7 +12,11 @@ const { rewrite: rewriteLLM } = rewritePath("/docs{/*path}.mdx", "/llms.mdx/docs
 const serverMiddleware: Route.MiddlewareFunction = async ({ request }, next) => {
   const url = new URL(request.url);
   const path = rewriteLLM(url.pathname);
-  if (path) return Response.redirect(new URL(path, url));
+  if (path) {
+    // Only ever redirect within this site
+    const target = new URL(path, url.origin);
+    if (target.origin === url.origin) return Response.redirect(target);
+  }
 
   return next();
 };
