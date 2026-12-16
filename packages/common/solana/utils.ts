@@ -214,6 +214,7 @@ export async function signAndExecuteTransaction(
  * - after broadcasting check whether tx has executed once
  * - catch errors for every actionable item, throw only the ones that signal that tx has failed
  * - otherwise there is a chance of marking a landed tx as failed if it was broadcasted at least once
+ * Throws when the transaction has no signature. `executeMultipleTransactions` returns settled results, so `executeBatch` reports signatures in `signatures` and failures in `errors`, with no per-transaction index.
  * @param connection - Solana client connection
  * @param tx - Transaction instance
  * @param confirmationParams - Confirmation Params that will be used for execution
