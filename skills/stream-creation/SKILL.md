@@ -28,7 +28,7 @@ import type { ICreateLockParams, ICreateLockBatchParams, ICreateVestingParams, I
 await createLock(
   {
     recipient: "Wallet...", tokenId: "Mint...",
-    amount: new BN(1_000_000_000),  // raw units — MUST be >= 1
+    amount: new BN(1_000_000_000),  // raw units — must be >= 1
     unlockDate: 1735689600,          // unix timestamp — used as both start and cliff
     name: "Team Lock",
     transferableByRecipient: false,  // only configurable flag, defaults false
@@ -38,11 +38,11 @@ await createLock(
 );
 ```
 
-**Hardcoded internals — never set these on input:** `period=1`, `cliffAmount=amount`, `amountPerPeriod=BN(1)`, all cancel/topup/withdrawal flags `false`. Required for `isTokenLock()` classification.
+**Hardcoded internals — never set these on input:** `period=1`, `cliffAmount=amount` (the whole amount unlocks at the cliff), `amountPerPeriod=BN(1)`, all cancel/topup/withdrawal flags `false`. Required for `isTokenLock()` classification.
 
 ## `createVesting`
 
-Return type is overloaded: omit `initialAllocation` → `CreateInstructionResult`; include it → `BatchInstructionResult` (2 streams created atomically).
+Return type is overloaded: omit `initialAllocation` → `CreateInstructionResult`; include it → `BatchInstructionResult` (two creation batches: the vesting stream and the upfront allocation stream).
 
 ```ts
 await createVesting(
@@ -63,7 +63,7 @@ await createVesting(
 );
 ```
 
-**Duration rules:** exactly one of `duration` / `endDate`; must be positive; must be `>= period`.
+**Duration rules:** exactly one of `duration` / `endDate`; must be positive. `duration >= period` is checked only when `amountPerPeriod` is omitted, inside the auto-compute below — pass `amountPerPeriod` explicitly and a shorter `duration` is not rejected.
 
 **`amountPerPeriod` auto-compute (divCeil):**
 ```
@@ -72,7 +72,7 @@ periods    = floor(duration / period)
 result     = ceil(remaining / periods)
 ```
 
-**Classification gotcha:** `cliffAmount` close to `amount` (within 1), with the stream ending within 1 second of the cliff, causes the stream to classify as Lock, not Vesting.
+**Classification gotcha:** `cliffAmount` within 1 of `amount` makes `isVesting()` false. It becomes a Lock only when `cliff`/`end` are unset or `end - cliff <= 1` second; a vesting with a long `end - cliff` gap falls in neither bucket. `createVesting` always sets `cliff = start`.
 
 ## `createLockBatch` / `createVestingBatch`
 
@@ -109,6 +109,30 @@ const data: ICreateMultipleLinearStreamData = buildVestingBatchParams({ ... });
 ```
 
 Source: `packages/stream/solana/api/create-lock.ts`, `create-vesting.ts`, `create-lock-batch.ts`, `create-vesting-batch.ts`
+
+## Unsigned transactions (no wallet in the agent)
+
+Every `solana/api/` function takes `Invoker = Keypair | SignerWalletAdapter | { publicKey: PublicKey }`, so `{ publicKey }` alone builds instructions. Nothing is signed before `sign()`.
+
+- `createLock` returns `{ instructions, signers, metadata, metadataPubKey }`. By default `metadata` is a fresh `Keypair` listed in `signers`; it must sign too.
+- No extra signer: `create({ ...buildLockParams(p), nonce }, invoker, env)` makes the metadata account a PDA (`deriveStreamMetadataPDA(programId, mint, sender, nonce)`). `ICreateLockParams` has no `nonce`. Use a nonce unused for that mint and sender.
+- `buildTransaction(instructions, { feePayer }, env)` returns `{ transaction, blockhashWithExpiryBlockHeight, context }`; `transaction` is an unsigned `VersionedTransaction`. It throws without `feePayer`.
+- `sign(transaction, signers)` applies `Keypair` signatures and calls `signTransaction` on wallet adapters; `{ publicKey }` entries are skipped.
+
+```ts
+const sender = new PublicKey(senderAddress);
+const env = { rpcUrl, cluster: ICluster.Mainnet, programId: new PublicKey(PROGRAM_ID[ICluster.Mainnet]) };
+const { instructions, signers = [] } = await createLock(
+  { recipient, tokenId: mint, amount: getBN(1500, decimals), unlockDate, name: "Team Lock" },
+  { publicKey: sender },
+  env,
+);
+const { transaction } = await buildTransaction(instructions, { feePayer: sender }, env);
+await sign(transaction, signers); // metadata keypair; sender signature slot stays empty
+const base64 = Buffer.from(transaction.serialize()).toString("base64"); // hand to the external wallet
+```
+
+The blockhash expires after `blockhashWithExpiryBlockHeight.lastValidBlockHeight` (about a minute). The wallet must sign and send soon after building; rebuild if it expires.
 
 ## Advanced: protocol-level patterns
 
