@@ -9,7 +9,7 @@ import { Accordions, Accordion } from "fumadocs-ui/components/accordion";
   <Accordion title="What's the difference between a Lock and Vesting?">
     A **Lock** releases all tokens at once at a specific date (`unlockDate`). A **Vesting** stream releases tokens gradually over time, period by period.
 
-    Technically both use the same on-chain account structure. The difference is in the params: locks set `cliffAmount = amount - 1` and `amountPerPeriod = 1`, so the entire balance is released at the cliff (which equals `start`).
+    Technically both use the same on-chain account structure. The difference is in the params: locks set `cliffAmount = amount` and `amountPerPeriod = 1`, so the entire balance is released at the cliff (which equals `start`).
 
   </Accordion>
 
@@ -24,12 +24,12 @@ import { Accordions, Accordion } from "fumadocs-ui/components/accordion";
     | `canTopup` | No - immutable at creation |
     | `automaticWithdrawal` | No - immutable at creation |
 
-    `update()` also accepts `amountPerPeriod` (BN), `enableAutomaticWithdrawal` (boolean toggle), and `withdrawFrequency` (BN). Changing the rate or frequency requires `canUpdateRate: true` to have been set at creation time - this is enforced on-chain. The flag changes (`cancelableBySender`, `transferableBySender`, `transferableByRecipient`) are not gated by `canUpdateRate`.
+    `update()` also accepts `amountPerPeriod` (BN), `enableAutomaticWithdrawal` (boolean toggle), `withdrawFrequency` (BN), and `name` (string). Changing the rate or frequency requires `canUpdateRate: true` to have been set at creation time - this is enforced on-chain. The flag changes (`cancelableBySender`, `transferableBySender`, `transferableByRecipient`) are not gated by `canUpdateRate`.
 
   </Accordion>
 
   <Accordion title="What is initialAllocation in createVesting?">
-    When you provide `initialAllocation: { amount: BN }`, the SDK atomically creates **two streams**: the main vesting stream and a separate lock-like stream that releases the allocation amount immediately at start.
+    When you provide `initialAllocation: { amount: BN }`, the SDK atomically creates **two streams**: the main vesting stream and a separate lock-like stream that releases the allocation amount immediately at start. The allocation `amount` must be greater than 1.
 
     This lets you do "10% upfront, 90% vested over 12 months" in one flow. See [Guide: Create a Vesting Stream](/docs/core-concepts/streams/vesting/guide-create-vesting).
 
@@ -44,14 +44,15 @@ import { Accordions, Accordion } from "fumadocs-ui/components/accordion";
     - `cancelableByRecipient`
     - `transferableBySender`
 
-    Only if all five are `false` does it then check the cliff: if `cliffAmount >= depositedAmount - 1`, it classifies as a lock.
+    Only if all five are `false` does it then check the cliff: if `cliffAmount >= depositedAmount - 1` and the stream ends at most 1 second after the cliff, it classifies as a lock.
 
     So an accidental lock classification happens when you set a large cliff **and** all five flags are `false`. Keep `cliffAmount` well below `amount`, or set at least one of the flags to `true` if you intend a vesting stream. See [Stream Classification](/docs/core-concepts/streams).
 
   </Accordion>
 
-  <Accordion title="Why must amount be greater than 1 for locks?">
-    Lock params set `amountPerPeriod = BN(1)` (a dust release required by the protocol) and `cliffAmount = amount - 1`. If `amount <= 1`, the cliffAmount would be zero or negative, which is invalid.
+  <Accordion title="What is the minimum amount for a lock?">
+    The minimum is 1 in the token's smallest unit. Lock params set `cliffAmount = amount`, so the full amount unlocks at the cliff, and `buildLockParams()` throws if `amount` is less than 1.
+
   </Accordion>
 
   <Accordion title="How do I fetch an existing stream by its ID?">

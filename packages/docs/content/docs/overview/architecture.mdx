@@ -75,7 +75,7 @@ The core protocol package - manages vesting schedules and token locks on-chain. 
 | Group                      | Methods                                                                                                                                                                                     |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Create                     | `create()`, `createMultiple()`, `createUnchecked()`                                                                                                                                         |
-| Lifecycle                  | `withdraw()`, `cancel()`, `topup()`, `transfer()`, `update()`                                                                                                                               |
+| Lifecycle                  | `withdraw()`, `cancel()`, `topup()`, `transfer()`, `update()`, `claimRoutedFee()`                                                                                                           |
 | Prepare (instruction-only) | `prepareCreateInstructions()`, `prepareWithdrawInstructions()`, `prepareCancelInstructions()`, `prepareTopupInstructions()`, `prepareTransferInstructions()`, `prepareUpdateInstructions()` |
 | Query                      | `getOne()`, `get()`, `searchStreams()`                                                                                                                                                      |
 | Fees                       | `getFees()`, `getDefaultFees()`                                                                                                                                                             |
@@ -114,7 +114,7 @@ Manages staking pools and reward distribution. Wraps 5 Anchor programs: `stakePo
 
 - `deriveStakePoolPDA()`, `deriveStakeEntryPDA()`, `deriveRewardPoolPDA()` - PDA derivation
 - `RewardEntryAccumulator`, `calcRewards()`, `calculateRewardAmountFromRate()` - reward math
-- `getStakeWeightAmounts()`, `getFeeAmounts()` - fee and weight utilities
+- `calculateStakeWeight()`, `calculateFeeAmount()` - fee and weight utilities
 
 </Accordion>
 

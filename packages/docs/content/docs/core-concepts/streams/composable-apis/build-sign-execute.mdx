@@ -79,7 +79,7 @@ Extends `Env` with optional execution controls:
 async function executeBatch(builtTransactions: BuiltTransaction[], env: ExecutionEnv): Promise<BatchExecuteResult>;
 ```
 
-Executes multiple transactions in parallel. Returns `{ signatures: string[], errors: Error[] }`. Errors are collected - a failed transaction does not stop the others.
+Executes multiple transactions in parallel. Returns `{ signatures: string[], errors: Error[] }`. Errors are collected - a failed transaction does not stop the others. All transactions must share the same blockhash, otherwise it throws - use `executeBatchSequential` for transactions built with different blockhashes.
 
 ---
 

@@ -21,7 +21,7 @@ The composable API returns instructions you build, sign, and execute yourself - 
 import { Connection, Keypair } from "@solana/web3.js";
 import BN from "bn.js";
 import { buildTransaction, createLock, execute, sign } from "@streamflow/stream/solana/api";
-import { pk } from "@streamflow/common";
+import { ICluster, pk } from "@streamflow/common";
 import fs from "node:fs";
 
 const secret = JSON.parse(fs.readFileSync(process.env.KEYPAIR_PATH!, "utf-8"));
@@ -30,6 +30,7 @@ const invoker = Keypair.fromSecretKey(Uint8Array.from(secret));
 const connection = new Connection("https://api.devnet.solana.com", "confirmed");
 const env = {
   connection,
+  cluster: ICluster.Devnet,
   programId: pk("HqDGZjaVRXJ9MGRQEw7qDc2rAr6iH1n1kAQdCZaCMfMZ"), // devnet
 };
 ```
@@ -40,7 +41,7 @@ const env = {
 ### Phase 1 - Get instructions
 
 ```ts
-// amount must be > 1 in the token's smallest unit
+// amount must be >= 1 in the token's smallest unit
 const amount = new BN(2);
 const unlockDate = Math.floor(Date.now() / 1000) + 3600; // 1 hour from now
 
@@ -131,7 +132,7 @@ const { txId, metadataId } = await client.create(
   buildLockParams({
     recipient: "RecipientWalletAddress...",
     tokenId: "TokenMintAddress...",
-    amount: new BN(2), // must be > 1
+    amount: new BN(2), // must be >= 1
     unlockDate,
     name: "Team Lock Q1",
     transferableByRecipient: false,

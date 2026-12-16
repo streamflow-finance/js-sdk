@@ -45,7 +45,7 @@ function createVesting(
 | `withdrawalFrequency`     | `number`              | -               | Defaults to `period` when auto-withdrawal on |
 | `transferableBySender`    | `boolean`             | -               | Defaults `false`                             |
 | `transferableByRecipient` | `boolean`             | -               | Defaults `false`                             |
-| `initialAllocation`       | `{ amount: BN }`      | -               | Changes return type                          |
+| `initialAllocation`       | `{ amount: BN }`      | -               | `amount` must be `> 1`; changes return type  |
 | `partner`                 | `string`              | -               | Custom fee oracle                            |
 | `tokenProgramId`          | `string \| PublicKey` | -               | For Token-2022                               |
 
@@ -69,9 +69,9 @@ result     = ceil(remaining / periods)  // = (remaining + periods - 1) / periods
 ```
 
 <Callout type="warn">
-  If `cliffAmount >= amount - 1` and all lock flags are `false`, the stream silently reclassifies as a Lock on-chain
-  with a different fee tier. Keep `cliffAmount` well below the total. See [Stream
-  Classification](/docs/core-concepts/streams#stream-classification) for the full criteria.
+  If `cliffAmount >= amount - 1`, the stream ends within 1 second of the cliff, and all lock flags are `false`, the
+  stream silently reclassifies as a Lock on-chain with a different fee tier. Keep `cliffAmount` well below the total.
+  See [Stream Classification](/docs/core-concepts/streams#stream-classification) for the full criteria.
 </Callout>
 
 ### `initialAllocation` pattern

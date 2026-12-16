@@ -97,17 +97,19 @@ SPL token staking with fixed or dynamic APR reward pools and optional on-chain g
 When using the composable API, pass the program ID in your `env` object:
 
 ```ts
-import { pk } from "@streamflow/common";
+import { ICluster, pk } from "@streamflow/common";
 
 // Mainnet
 const env = {
   connection,
+  cluster: ICluster.Mainnet,
   programId: pk("strmRqUCoQUgGUan5YhzUZa6KqdzwX5L6FpUxfmKg5m"),
 };
 
 // Devnet
 const env = {
   connection,
+  cluster: ICluster.Devnet,
   programId: pk("HqDGZjaVRXJ9MGRQEw7qDc2rAr6iH1n1kAQdCZaCMfMZ"),
 };
 ```

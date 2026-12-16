@@ -75,5 +75,5 @@ console.log(`Found ${sent.length} streams`);
 
 // Fetch a specific stream
 const stream = await client.getContract("StreamId...");
-console.log("Stream status:", stream.status);
+console.log("Stream closed:", stream.isClosed);
 ```

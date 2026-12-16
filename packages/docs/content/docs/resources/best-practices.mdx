@@ -71,7 +71,7 @@ The `?? []` guard also makes this pattern safe for lifecycle operations (withdra
 The on-chain program classifies a stream as a **Lock** (not Vesting) when the cliff condition is met AND all lock flags are unset (`canTopup`, `cancelableBySender`, `automaticWithdrawal`, etc. are all `false`). The cliff condition is:
 
 ```
-cliffAmount >= depositedAmount - 1
+cliffAmount >= depositedAmount - 1  (and the stream ends at most 1 second after the cliff)
 ```
 
 If classification triggers, it silently changes the on-chain stream type and cannot be undone after creation.

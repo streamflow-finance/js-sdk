@@ -24,7 +24,7 @@ The SDK exposes two distinct approaches. Pick one and stick with it - they inter
 ## Install dependencies
 
 ```bash
-pnpm add @streamflow/stream @solana/web3.js
+pnpm add @streamflow/stream @streamflow/common @solana/web3.js bn.js
 ```
 
 </Step>
@@ -45,14 +45,15 @@ Pass any RPC endpoint. For production, use a private RPC provider.
 
 ## Build the `env` object
 
-Every composable API function takes an `env` object containing the program ID and either a `Connection` instance or an `rpcUrl` string. `programId` is always required.
+Every composable API function takes an `env` object containing the program ID and either a `Connection` instance or an `rpcUrl` string. `programId` is always required. `cluster` is required when you pass a `Connection`, and defaults to mainnet when you pass an `rpcUrl`.
 
 ```ts
-import { pk } from "@streamflow/common";
+import { ICluster, pk } from "@streamflow/common";
 
 // With an existing Connection (recommended)
 const env = {
   connection,
+  cluster: ICluster.Mainnet,
   programId: pk("strmRqUCoQUgGUan5YhzUZa6KqdzwX5L6FpUxfmKg5m"), // mainnet
 };
 ```
@@ -96,13 +97,14 @@ const invoker = Keypair.fromSecretKey(Uint8Array.from(secret));
 
 ```ts title="setup.ts"
 import { Connection, Keypair } from "@solana/web3.js";
-import { pk } from "@streamflow/common";
+import { ICluster, pk } from "@streamflow/common";
 import fs from "node:fs";
 
 const connection = new Connection("https://api.devnet.solana.com", "confirmed");
 
 const env = {
   connection,
+  cluster: ICluster.Devnet,
   programId: pk("HqDGZjaVRXJ9MGRQEw7qDc2rAr6iH1n1kAQdCZaCMfMZ"), // devnet
 };
 
@@ -128,7 +130,7 @@ const invoker = Keypair.fromSecretKey(Uint8Array.from(secret));
 ## Install dependencies
 
 ```bash
-pnpm add @streamflow/stream @solana/web3.js
+pnpm add @streamflow/stream @streamflow/common @solana/web3.js bn.js
 ```
 
 </Step>

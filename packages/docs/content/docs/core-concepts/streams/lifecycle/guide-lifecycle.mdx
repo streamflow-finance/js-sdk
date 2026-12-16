@@ -33,11 +33,11 @@ import {
   transfer,
   withdraw,
 } from "@streamflow/stream/solana/api";
-import { pk } from "@streamflow/common";
+import { ICluster, pk } from "@streamflow/common";
 import fs from "node:fs";
 
 const connection = new Connection("https://api.devnet.solana.com", "confirmed");
-const env = { connection, programId: pk("HqDGZjaVRXJ9MGRQEw7qDc2rAr6iH1n1kAQdCZaCMfMZ") };
+const env = { connection, cluster: ICluster.Devnet, programId: pk("HqDGZjaVRXJ9MGRQEw7qDc2rAr6iH1n1kAQdCZaCMfMZ") };
 
 const secret = JSON.parse(fs.readFileSync(process.env.KEYPAIR_PATH!, "utf-8"));
 const invoker = Keypair.fromSecretKey(Uint8Array.from(secret));

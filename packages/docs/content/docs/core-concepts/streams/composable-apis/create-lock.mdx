@@ -19,7 +19,7 @@ async function createLock(
 | ------------------------- | --------------------- | -------- | --------------------------------- |
 | `recipient`               | `string`              | ✓        | Recipient wallet address          |
 | `tokenId`                 | `string`              | ✓        | Token mint address                |
-| `amount`                  | `BN`                  | ✓        | Total amount - must be `> 1`      |
+| `amount`                  | `BN`                  | ✓        | Total amount - must be `>= 1`     |
 | `unlockDate`              | `number`              | ✓        | Unix timestamp when tokens unlock |
 | `name`                    | `string`              | ✓        | Stream display name               |
 | `transferableByRecipient` | `boolean`             | -        | Defaults `false`                  |
@@ -34,8 +34,8 @@ These values are hardcoded and cannot be overridden via `ICreateLockParams`:
 | ----------------------- | -------------- | ----------------------------------------------------- |
 | `period`                | `1`            | Synthetic minimal period                              |
 | `cliff`                 | `= unlockDate` | Cliff equals start (one release point)                |
-| `cliffAmount`           | `amount - 1`   | Entire amount at cliff                                |
-| `amountPerPeriod`       | `BN(1)`        | Dust, avoids zero-release classification              |
+| `cliffAmount`           | `amount`       | Entire amount at cliff                                |
+| `amountPerPeriod`       | `BN(1)`        | Protocol requires a non-zero rate                     |
 | `canTopup`              | `false`        | Required for lock classification                      |
 | `cancelableBySender`    | `false`        | Required for lock classification                      |
 | `cancelableByRecipient` | `false`        | Required for lock classification                      |
@@ -66,11 +66,11 @@ async function createLockBatch(
 
 ### `ILockBatchRecipient`
 
-| Field       | Type     | Required | Description            |
-| ----------- | -------- | -------- | ---------------------- |
-| `recipient` | `string` | ✓        | Wallet address         |
-| `amount`    | `BN`     | ✓        | Amount - must be `> 1` |
-| `name`      | `string` | ✓        | Display name           |
+| Field       | Type     | Required | Description             |
+| ----------- | -------- | -------- | ----------------------- |
+| `recipient` | `string` | ✓        | Wallet address          |
+| `amount`    | `BN`     | ✓        | Amount - must be `>= 1` |
+| `name`      | `string` | ✓        | Display name            |
 
 Returns `BatchInstructionResult: { setupInstructions, creationBatches }`. See [Batch Creation](/docs/core-concepts/streams/batch) for the execution pattern.
 

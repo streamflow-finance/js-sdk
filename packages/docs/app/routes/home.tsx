@@ -8,7 +8,7 @@ import type { Route } from "./+types/home";
 
 // ── Loader ────────────────────────────────────────────────────────────────────
 
-const FALLBACK_VERSION = "12.1.0";
+const FALLBACK_VERSION = "13.5.0";
 
 export async function loader(): Promise<{ version: string }> {
   const controller = new AbortController();

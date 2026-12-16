@@ -28,7 +28,7 @@ The only configurable flag is `transferableByRecipient` - the recipient can opti
 
 ## Minimum amount
 
-Lock amount must be `> 1` in the token's smallest unit. This is enforced by `buildLockParams()` which throws if `amount.lten(1)`. The reason: the protocol needs `amountPerPeriod = BN(1)` as a dust release, so the actual claimable amount is `amount - 1`.
+Lock amount must be `>= 1` in the token's smallest unit. This is enforced by `buildLockParams()` which throws if `amount.ltn(1)`. The full amount is claimable at `unlockDate`.
 
 ## Available lifecycle operations
 

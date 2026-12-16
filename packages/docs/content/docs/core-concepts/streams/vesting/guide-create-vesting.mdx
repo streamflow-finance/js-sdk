@@ -22,7 +22,7 @@ import { Callout } from "fumadocs-ui/components/callout";
 import { Connection, Keypair } from "@solana/web3.js";
 import BN from "bn.js";
 import { buildTransaction, createVesting, execute, sign } from "@streamflow/stream/solana/api";
-import { pk } from "@streamflow/common";
+import { ICluster, pk } from "@streamflow/common";
 import fs from "node:fs";
 
 const secret = JSON.parse(fs.readFileSync(process.env.KEYPAIR_PATH!, "utf-8"));
@@ -31,6 +31,7 @@ const invoker = Keypair.fromSecretKey(Uint8Array.from(secret));
 const connection = new Connection("https://api.devnet.solana.com", "confirmed");
 const env = {
   connection,
+  cluster: ICluster.Devnet,
   programId: pk("HqDGZjaVRXJ9MGRQEw7qDc2rAr6iH1n1kAQdCZaCMfMZ"),
 };
 ```

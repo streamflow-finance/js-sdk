@@ -37,9 +37,10 @@ result     = ceil(remaining / periods)
 This ensures all tokens are released by the end of the schedule, with the last period potentially getting slightly less.
 
 <Callout type="warn">
-  If `cliffAmount >= amount - 1` **and** all of `canTopup`, `automaticWithdrawal`, `cancelableBySender`,
-  `cancelableByRecipient`, `transferableBySender` are `false`, the stream reclassifies as a Lock on-chain and is charged
-  lock fee rates. Keep cliff amounts well below the total, or set at least one of those flags to `true`.
+  If `cliffAmount >= amount - 1`, the stream ends within 1 second of the cliff, **and** all of `canTopup`,
+  `automaticWithdrawal`, `cancelableBySender`, `cancelableByRecipient`, `transferableBySender` are `false`, the stream
+  reclassifies as a Lock on-chain and is charged lock fee rates. Keep cliff amounts well below the total, or set at
+  least one of those flags to `true`.
 </Callout>
 
 ## Initial allocation

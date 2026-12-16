@@ -14,7 +14,7 @@ A time-based lock holds tokens in escrow until a specific Unix timestamp (`unloc
 | ------------------------- | --------------------- | -------- | ------------------------------------------- |
 | `recipient`               | `string`              | ✓        | Recipient wallet address                    |
 | `tokenId`                 | `string`              | ✓        | Token mint address                          |
-| `amount`                  | `BN`                  | ✓        | Amount in smallest units - must be `> 1`    |
+| `amount`                  | `BN`                  | ✓        | Amount in smallest units - must be `>= 1`   |
 | `unlockDate`              | `number`              | ✓        | Unix timestamp (seconds) when tokens unlock |
 | `name`                    | `string`              | ✓        | Display name for the stream                 |
 | `transferableByRecipient` | `boolean`             | -        | Defaults `false`                            |
@@ -22,7 +22,8 @@ A time-based lock holds tokens in escrow until a specific Unix timestamp (`unloc
 | `tokenProgramId`          | `string \| PublicKey` | -        | For Token-2022 mints                        |
 
 <Callout type="warn">
-  `amount` must be greater than 1 in the token's smallest unit. `buildLockParams()` sets `cliffAmount = amount - 1`, so `amount <= 1` would produce a zero or negative cliff amount.
+  `amount` must be at least 1 in the token's smallest unit. `buildLockParams()` sets `cliffAmount = amount`, so the full
+  amount unlocks at `unlockDate`.
 </Callout>
 
 ## Code example
@@ -34,12 +35,13 @@ A time-based lock holds tokens in escrow until a specific Unix timestamp (`unloc
 import { Connection, Keypair } from "@solana/web3.js";
 import BN from "bn.js";
 import { buildTransaction, createLock, execute, sign } from "@streamflow/stream/solana/api";
-import { pk } from "@streamflow/common";
+import { ICluster, pk } from "@streamflow/common";
 import fs from "node:fs";
 
 const connection = new Connection("https://api.devnet.solana.com", "confirmed");
 const env = {
   connection,
+  cluster: ICluster.Devnet,
   programId: pk("HqDGZjaVRXJ9MGRQEw7qDc2rAr6iH1n1kAQdCZaCMfMZ"), // devnet
 };
 
@@ -51,7 +53,7 @@ const result = await createLock(
   {
     recipient: "RecipientWalletAddress...",
     tokenId: "TokenMintAddress...",
-    amount: new BN(2), // must be > 1
+    amount: new BN(2), // must be >= 1
     unlockDate: Math.floor(Date.now() / 1000) + 86400, // 24 hours
     name: "Team Lock",
     transferableByRecipient: false,

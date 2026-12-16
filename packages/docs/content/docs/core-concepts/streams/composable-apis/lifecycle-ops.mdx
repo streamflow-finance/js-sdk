@@ -123,11 +123,11 @@ const result = await cancel({ id: streamId }, senderInvoker, env);
 
 ### update
 
-Update the stream's release rate and/or permission flags. Requires `canUpdateRate: true` on the stream.
+Update the stream's release rate, permission flags and/or name. Changing the rate requires `canUpdateRate: true` on the stream.
 
 ```ts
 async function update(
-  params: IUpdateData, // { id, amountPerPeriod?, enableAutomaticWithdrawal?, withdrawFrequency?: BN, transferableBySender?, transferableByRecipient?, cancelableBySender? }
+  params: IUpdateData, // { id, amountPerPeriod?, enableAutomaticWithdrawal?, withdrawFrequency?: BN, transferableBySender?, transferableByRecipient?, cancelableBySender?, name? }
   invoker: Invoker,
   env: Env,
 ): Promise<InstructionResult>;

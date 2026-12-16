@@ -24,11 +24,11 @@ The on-chain protocol has only one stream account type - there is no separate "l
 
 `buildLockParams()` achieves this by setting three synthetic parameters:
 
-- `cliffAmount = total - 1` - releases nearly the entire amount at the cliff date (`unlockDate`), so the recipient can claim everything at once
-- `amountPerPeriod = BN(1)` - the protocol requires a non-zero periodic amount; this dust value makes the remaining 1 unit available immediately after the cliff (given `period = 1`)
-- `period = 1` - the shortest possible period, so the dust release resolves immediately after the cliff
+- `cliffAmount = total` - releases the entire amount at the cliff date (`unlockDate`), so the recipient can claim everything at once
+- `amountPerPeriod = BN(1)` - the protocol requires a non-zero periodic amount; nothing is left to release after the cliff
+- `period = 1` - the shortest possible period, so the stream ends right at the cliff
 
-The result: `unlockDate` is the cliff, the cliff releases `total - 1` tokens, and the remaining 1 unit becomes available right after. To the recipient, this is indistinguishable from a full all-at-once unlock.
+The result: `unlockDate` is the cliff, and the cliff releases all tokens at once.
 
 ## Stream classification
 
@@ -38,11 +38,13 @@ The protocol does not store a stream type field on-chain. Instead, it derives th
 
 - All mutability flags are `false`: `canTopup`, `automaticWithdrawal`, `cancelableBySender`, `cancelableByRecipient`, `transferableBySender`
 - `cliffAmount >= depositedAmount - 1`
+- The stream ends at most 1 second after the cliff
 
-**A stream is classified as Vesting when any of the above conditions are not met** - at least one flag is `true`, or the cliff amount is meaningfully below the total deposited.
+**A stream is classified as Vesting when any of the above conditions are not met** - at least one flag is `true`, the cliff amount is meaningfully below the total deposited, or the stream runs more than 1 second past the cliff.
 
 <Callout type="warn">
   The cliff condition is the easy one to accidentally trigger. A vesting stream with a very large `cliffAmount` (within
-  1 of the total) will silently reclassify as a Lock if all flags are `false`, and be charged lock fee rates instead of
-  vesting rates. Keep `cliffAmount` well below the total, or set at least one flag to `true`.
+  1 of the total) that ends within 1 second of the cliff will silently reclassify as a Lock if all flags are `false`,
+  and be charged lock fee rates instead of vesting rates. Keep `cliffAmount` well below the total, or set at least one
+  flag to `true`.
 </Callout>

@@ -20,11 +20,11 @@ import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 import { Connection, Keypair } from "@solana/web3.js";
 import BN from "bn.js";
 import { buildTransaction, createLockBatch, execute, sign } from "@streamflow/stream/solana/api";
-import { pk } from "@streamflow/common";
+import { ICluster, pk } from "@streamflow/common";
 import fs from "node:fs";
 
 const connection = new Connection("https://api.devnet.solana.com", "confirmed");
-const env = { connection, programId: pk("HqDGZjaVRXJ9MGRQEw7qDc2rAr6iH1n1kAQdCZaCMfMZ") };
+const env = { connection, cluster: ICluster.Devnet, programId: pk("HqDGZjaVRXJ9MGRQEw7qDc2rAr6iH1n1kAQdCZaCMfMZ") };
 
 const secret = JSON.parse(fs.readFileSync(process.env.KEYPAIR_PATH!, "utf-8"));
 const invoker = Keypair.fromSecretKey(Uint8Array.from(secret));
@@ -148,7 +148,7 @@ for (const batch of result.creationBatches) {
 </Tab>
 <Tab value="SolanaStreamClient">
 
-`SolanaStreamClient.create()` in a loop covers most batch use cases. For large batches, use `executeBatch` from the composable API after building all transactions to send them in parallel.
+`SolanaStreamClient.create()` in a loop covers most batch use cases. For large batches, build all transactions first and send them with `executeBatchSequential` from the composable API. `executeBatch` sends in parallel but requires every transaction to share one blockhash.
 
 ## Lock batch
 
@@ -236,7 +236,7 @@ for (const r of recipients) {
 }
 ```
 
-For large batches where you need parallel execution, use `prepareCreateInstructions()` to collect all instructions first, then send them with the composable `executeBatch()`.
+For large batches, use `prepareCreateInstructions()` to collect all instructions first, then send them with the composable `executeBatchSequential()`. Parallel `executeBatch()` requires every transaction to share one blockhash.
 
 </Tab>
 </Tabs>
