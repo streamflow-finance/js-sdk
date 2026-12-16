@@ -1,9 +1,10 @@
 import { PublicKey } from "@solana/web3.js";
+import { normalizeInvoker } from "@streamflow/common";
 import BN from "bn.js";
 
 import type { ICreateLinearStreamData } from "../types.js";
 import type { BatchInstructionResult, CreateInstructionResult, Env, Invoker, NativeOptions } from "./types.js";
-import { createClientFromEnv, normalizeInvoker } from "./types.js";
+import { createClientFromEnv } from "./types.js";
 import { create } from "./create.js";
 
 /** Inputs for createVesting: schedule, optional cliff and allocation, and permissions. */

@@ -139,7 +139,7 @@ describe("createAirdrop()", () => {
     expect(data.startVestingTs).toBe(1_700_000_000);
     expect(data.endVestingTs).toBe(data.startVestingTs);
     expect(data.claimsClosableByAdmin).toBe(true);
-    expect(extParams.invoker).toBe(invoker);
+    expect(extParams.invoker).toEqual({ publicKey: invoker.publicKey });
 
     expect(result.instructions).toBe(instructions);
     expect(result.distributorPublicKey).toBe(distributorPublicKey);
@@ -211,7 +211,7 @@ describe("claimAirdrop()", () => {
     expect(data.amountUnlocked.eqn(1_000)).toBe(true);
     expect(data.amountLocked.eqn(500)).toBe(true);
     expect(data.claimableAmount.eqn(1_500)).toBe(true);
-    expect(extParams.invoker).toBe(invoker);
+    expect(extParams.invoker).toEqual({ publicKey: invoker.publicKey });
 
     expect(result.instructions).toBe(instructions);
   });
@@ -263,7 +263,7 @@ describe("clawbackAirdrop()", () => {
     expect(client.prepareClawbackInstructions).toHaveBeenCalledOnce();
     const [data, extParams] = client.prepareClawbackInstructions.mock.calls[0]!;
     expect(data).toEqual({ id: distributorAddress });
-    expect(extParams.invoker).toBe(invoker);
+    expect(extParams.invoker).toEqual({ publicKey: invoker.publicKey });
     expect(result.instructions).toBe(instructions);
   });
 });

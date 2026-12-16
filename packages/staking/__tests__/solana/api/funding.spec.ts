@@ -99,7 +99,7 @@ describe("clawbackRewards()", () => {
     expect(clawbackArgs.rewardMint).toBe(REWARD_MINT.toBase58());
     expect(clawbackArgs.nonce).toBe(0);
     expect(clawbackArgs.tokenProgramId).toBe(TOKEN_PROGRAM_ID);
-    expect(mockPrepareClawback.mock.calls[0]?.[1]).toEqual({ invoker });
+    expect(mockPrepareClawback.mock.calls[0]?.[1]).toEqual({ invoker: { publicKey: invoker.publicKey } });
 
     expect(result.instructionGroups).toEqual([[clawbackIx]]);
     expect(result.stakePool.equals(STAKE_POOL)).toBe(true);

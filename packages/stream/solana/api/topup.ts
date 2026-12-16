@@ -1,9 +1,8 @@
-import type { Keypair } from "@solana/web3.js";
-import type { SignerWalletAdapter } from "@solana/wallet-adapter-base";
+import { normalizeInvoker } from "@streamflow/common";
 
 import type { ITopUpData } from "../types.js";
 import type { Env, InstructionResult, Invoker, NativeOptions } from "./types.js";
-import { createClientFromEnv, normalizeInvoker } from "./types.js";
+import { createClientFromEnv } from "./types.js";
 
 /** Builds topup instructions for one stream. */
 export async function topup(
@@ -14,7 +13,7 @@ export async function topup(
   const client = createClientFromEnv(env);
 
   const ixs = await client.prepareTopupInstructions(params, {
-    invoker: normalizeInvoker(invoker) as SignerWalletAdapter | Keypair,
+    invoker: normalizeInvoker(invoker),
     isNative: env.isNative ?? false,
   });
 

@@ -1,12 +1,5 @@
-import {
-  type Commitment,
-  type Connection,
-  type Keypair,
-  type PublicKey,
-  type TransactionInstruction,
-} from "@solana/web3.js";
-import { type SignerWalletAdapter } from "@solana/wallet-adapter-base";
-import { invariant, type ICluster, pk } from "@streamflow/common";
+import { type Commitment, type Connection, type PublicKey, type TransactionInstruction } from "@solana/web3.js";
+import type { ICluster } from "@streamflow/common";
 
 import type { IInitOptions } from "../clients/BaseDistributorClient.js";
 import { SolanaDistributorClient } from "../clients/index.js";
@@ -14,8 +7,7 @@ import { SolanaDistributorClient } from "../clients/index.js";
 /** Default base URL of the Streamflow airdrop API. */
 export const DEFAULT_AIRDROP_API_URL = "https://api-public.streamflow.finance";
 
-/** Signer that authorizes the instructions: a keypair, a wallet adapter, or an object with a public key. */
-export type Invoker = Keypair | SignerWalletAdapter | { publicKey: PublicKey | string };
+export type { Invoker } from "@streamflow/common";
 
 type EnvBase = {
   programId?: PublicKey | string;
@@ -44,20 +36,6 @@ export interface AirdropApiEnv {
 /** Instructions to sign and send. The helpers never send a transaction. */
 export interface InstructionResult {
   instructions: TransactionInstruction[];
-}
-
-/** Converts a string `publicKey` on the invoker to a `PublicKey` and returns any other invoker unchanged. */
-export function normalizeInvoker(invoker: Invoker): Invoker {
-  if (typeof invoker.publicKey === "string") {
-    return { ...invoker, publicKey: pk(invoker.publicKey) };
-  }
-  return invoker;
-}
-
-/** Returns the invoker `publicKey` as a `PublicKey`. Throws when the wallet adapter has no public key. */
-export function resolveInvokerPublicKey(invoker: Invoker): PublicKey {
-  invariant(invoker.publicKey, "Invoker's PublicKey is not available, check passed wallet adapter!");
-  return pk(invoker.publicKey);
 }
 
 /**

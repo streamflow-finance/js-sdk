@@ -34,6 +34,7 @@ import {
   type Account,
   type AtaParams,
   type ConfirmationParams,
+  type Invoker,
   type ITransactionExt,
   type ThrottleParams,
   type TransactionExecutionParams,
@@ -41,6 +42,7 @@ import {
 } from "./types.js";
 import { sleep } from "../lib/utils.js";
 import { assertHasPublicKey, invariant } from "../lib/assertions.js";
+import { pk } from "./lib/public-key.js";
 import type { PartnerOracle } from "./descriptor/partner_oracle.js";
 import PartnerOracleIDL from "./descriptor/idl/partner_oracle.json";
 
@@ -164,6 +166,12 @@ export function createVersionedTransaction(
   }
 
   return tx;
+}
+
+export function normalizeInvoker(invoker: Invoker): { publicKey: PublicKey } {
+  const { publicKey } = invoker;
+  invariant(publicKey, "Invoker's PublicKey is not available, check passed wallet adapter!");
+  return { publicKey: pk(publicKey) };
 }
 
 export async function signTransaction<T extends Transaction | VersionedTransaction>(

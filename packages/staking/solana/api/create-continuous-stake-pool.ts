@@ -1,6 +1,6 @@
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { type PublicKey, type TransactionInstruction } from "@solana/web3.js";
-import { getBN, pk } from "@streamflow/common";
+import { getBN, normalizeInvoker, pk } from "@streamflow/common";
 import type BN from "bn.js";
 
 import { type SolanaStakingClient } from "../client.js";
@@ -75,12 +75,13 @@ export async function createContinuousStakePool(
   invoker: Invoker,
   client: SolanaStakingClient,
 ): Promise<IContinuousStakePoolInstructionGroups> {
-  const authority = invoker.publicKey;
+  const normalizedInvoker = normalizeInvoker(invoker);
+  const authority = normalizedInvoker.publicKey;
   if (!authority) {
     throw new Error("Invoker publicKey is not set");
   }
 
-  const extParams = { invoker };
+  const extParams = { invoker: normalizedInvoker };
   const mint = pk(params.mint);
   const rewardMint = pk(params.rewardMint);
   const stakeTokenProgramId = pk(params.stakeTokenProgramId ?? TOKEN_PROGRAM_ID);

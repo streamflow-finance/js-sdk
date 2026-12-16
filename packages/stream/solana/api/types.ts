@@ -10,7 +10,7 @@ import {
   type VersionedTransaction,
 } from "@solana/web3.js";
 import type { SignerWalletAdapter } from "@solana/wallet-adapter-base";
-import { type ComputeLimitEstimate, type ComputePriceEstimate, ICluster, pk } from "@streamflow/common";
+import { type ComputeLimitEstimate, type ComputePriceEstimate, ICluster, type Invoker } from "@streamflow/common";
 import type PQueue from "p-queue";
 
 import { SolanaStreamClient } from "../StreamClient.js";
@@ -23,6 +23,8 @@ import type {
   IUpdateData,
   IWithdrawData,
 } from "../types.js";
+
+export type { Invoker } from "@streamflow/common";
 
 type EnvBase = {
   programId: PublicKey;
@@ -96,9 +98,6 @@ export interface BatchExecuteResult {
   errors: Error[];
 }
 
-/** Any signer the API accepts: a Keypair, a wallet adapter, or an object with a publicKey. */
-export type Invoker = Keypair | SignerWalletAdapter | { publicKey: PublicKey };
-
 /** Creates one stream and returns its instructions. */
 export type CreateFn = (
   params: ICreateStreamData,
@@ -152,14 +151,6 @@ export type ExecuteBatchSequentialFn = (
   builtTransactions: BuiltTransaction[],
   env: ExecutionEnv,
 ) => Promise<BatchExecuteResult>;
-
-/** Converts a string publicKey to a PublicKey and leaves other invokers unchanged. */
-export function normalizeInvoker(invoker: Invoker): Invoker {
-  if (typeof invoker.publicKey === "string") {
-    return { ...invoker, publicKey: pk(invoker.publicKey) };
-  }
-  return invoker;
-}
 
 /** Returns env.connection when present, otherwise creates a Connection from env.rpcUrl. */
 export function resolveConnection(env: Env): Connection {
