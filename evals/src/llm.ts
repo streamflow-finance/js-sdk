@@ -26,9 +26,11 @@ export interface ModelResult {
 // Empty cwd so no project AGENTS.md / CLAUDE.md leaks into the call.
 const isolatedCwd = mkdtempSync(join(tmpdir(), "skill-evals-"));
 
-function exec(cmd: string, args: string[], stdin: string | undefined, timeoutMs: number): Promise<string> {
+function runProcess(cmd: string, args: string[], stdin: string | undefined, timeoutMs: number): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, {
+      // No shell: argv is handed to the binary verbatim, so args are never metacharacter-interpreted.
+      shell: false,
       cwd: isolatedCwd,
       stdio: [stdin === undefined ? "ignore" : "pipe", "pipe", "pipe"],
     });
@@ -72,7 +74,7 @@ async function callClaude(model: string, call: ModelCall, timeoutMs: number): Pr
     "json",
   ];
   if (call.system) args.push("--system-prompt", call.system);
-  const out = JSON.parse(await exec("claude", args, call.prompt, timeoutMs));
+  const out = JSON.parse(await runProcess("claude", args, call.prompt, timeoutMs));
   if (out.is_error) throw new Error(`claude error: ${String(out.result).slice(0, 300)}`);
   return { text: String(out.result ?? "").trim(), usage: out.modelUsage ?? out.usage };
 }
@@ -81,7 +83,12 @@ async function callOpencode(model: string, call: ModelCall, timeoutMs: number): 
   // `opencode run` has no system-prompt flag: prepend it to the message.
   const message = call.system ? `${call.system}\n\n---\n\n${call.prompt}` : call.prompt;
   // `--` stops option parsing: skill files start with `---` frontmatter.
-  const stdout = await exec("opencode", ["run", "-m", model, "--format", "json", "--", message], undefined, timeoutMs);
+  const stdout = await runProcess(
+    "opencode",
+    ["run", "-m", model, "--format", "json", "--", message],
+    undefined,
+    timeoutMs,
+  );
   const byMessage = new Map<string, string[]>();
   let last = "";
   for (const line of stdout.split("\n")) {

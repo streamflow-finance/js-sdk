@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHarness } from "vitest-evals";
 import { callModel } from "./llm.js";
@@ -15,7 +15,7 @@ export interface Criteria {
 
 export interface SkillEvalInput {
   skillName: string;
-  /** Skill files relative to the evals package root, loaded in order. */
+  /** Skill files relative to the evals package root (must resolve inside <repo>/skills), loaded in order. */
   skillFiles: string[];
   task: string;
   criteria: Criteria;
@@ -33,12 +33,19 @@ export interface SkillEvalOutput {
 export const SUT_MODEL = process.env.SUT_MODEL ?? "claude/claude-opus-5-5";
 
 const packageRoot = fileURLToPath(new URL("../", import.meta.url));
+// Skill files live at <repo>/skills, one level above this package; reads are contained to it.
+const skillsRoot = resolve(packageRoot, "../skills");
 const skillCache = new Map<string, string>();
 
 export function loadSkill(path: string): string {
   const cached = skillCache.get(path);
   if (cached !== undefined) return cached;
-  const body = readFileSync(resolve(packageRoot, path), "utf8");
+  const file = resolve(packageRoot, path);
+  const rel = relative(skillsRoot, file);
+  if (!rel || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    throw new Error(`Skill file must live under skills/: ${path}`);
+  }
+  const body = readFileSync(file, "utf8");
   skillCache.set(path, body);
   return body;
 }
