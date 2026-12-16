@@ -23,7 +23,8 @@ async function findFreeStakePoolNonce(client: SolanaStakingClient, mint: PublicK
 /**
  * Builds the instruction groups for creating a fund-once stake pool with one fixed reward pool and
  * funding that reward pool. Each group comes from one client `prepare*` call and must be sent as a
- * separate transaction: stake pool, fixed reward pool, fund.
+ * separate transaction: stake pool, fixed reward pool, fund. `tokenProgramId` defaults to the SPL
+ * Token program; pass the mint owner for Token-2022 mints.
  */
 export async function createFundedStakePool(
   params: CreateFundedStakePoolParams,

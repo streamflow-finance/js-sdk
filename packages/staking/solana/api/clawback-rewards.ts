@@ -3,7 +3,10 @@ import { pk } from "@streamflow/common";
 import type { ClawbackRewardsParams, Env, InstructionGroupsResult, Invoker } from "./types.js";
 import { createClientFromEnv } from "./types.js";
 
-/** Builds the clawback instructions for an expired fixed reward pool. */
+/**
+ * Builds the clawback instructions for an expired fixed reward pool.
+ * `tokenProgramId` defaults to the SPL Token program; pass the mint owner for Token-2022 mints.
+ */
 export async function clawbackRewards(
   params: ClawbackRewardsParams,
   invoker: Invoker,

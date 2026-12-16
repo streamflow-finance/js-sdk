@@ -1,22 +1,21 @@
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
-import { type SignerWalletAdapter } from "@solana/wallet-adapter-base";
-import { type Keypair, type PublicKey, type TransactionInstruction } from "@solana/web3.js";
+import { type PublicKey, type TransactionInstruction } from "@solana/web3.js";
 import { getBN, pk } from "@streamflow/common";
 import type BN from "bn.js";
 
 import { type SolanaStakingClient } from "../client.js";
 import { SCALE_PRECISION_FACTOR_BN } from "../constants.js";
 import { deriveFundDelegatePDA, deriveStakeEntryPDA } from "../lib/derive-accounts.js";
-import type { IInteractExt } from "../types.js";
+import { type Invoker } from "./types.js";
 
-export type StakingInvoker = Keypair | SignerWalletAdapter;
-
+/** Timestamp, period and expiry of a fund delegate schedule. */
 export interface IFundDelegateSchedule {
   startTs: BN;
   period: BN;
   expiryTs: BN;
 }
 
+/** Inputs for creating a stake pool, its dynamic reward pool and fund delegate. */
 export interface ICreateContinuousStakePoolParams {
   /** Mint of the staked token. */
   mint: string | PublicKey;
@@ -41,6 +40,7 @@ export interface ICreateContinuousStakePoolParams {
   isNative?: boolean;
 }
 
+/** Instruction groups and derived account addresses returned by `createContinuousStakePool`. */
 export interface IContinuousStakePoolInstructionGroups {
   /**
    * Instructions split by transaction:
@@ -66,10 +66,13 @@ export interface IContinuousStakePoolInstructionGroups {
  *
  * All accounts are derived up front, so the instruction groups can be executed in order even though the stake
  * pool and reward pool do not exist on-chain yet.
+ *
+ * `stakeTokenProgramId` and `rewardTokenProgramId` default to the SPL Token program.
+ * Pass the mint owner for Token-2022 mints.
  */
 export async function createContinuousStakePool(
   params: ICreateContinuousStakePoolParams,
-  invoker: StakingInvoker,
+  invoker: Invoker,
   client: SolanaStakingClient,
 ): Promise<IContinuousStakePoolInstructionGroups> {
   const authority = invoker.publicKey;
@@ -77,7 +80,7 @@ export async function createContinuousStakePool(
     throw new Error("Invoker publicKey is not set");
   }
 
-  const extParams: IInteractExt = { invoker };
+  const extParams = { invoker };
   const mint = pk(params.mint);
   const rewardMint = pk(params.rewardMint);
   const stakeTokenProgramId = pk(params.stakeTokenProgramId ?? TOKEN_PROGRAM_ID);

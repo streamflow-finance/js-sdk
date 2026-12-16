@@ -51,6 +51,56 @@ Install the sdk with npm
   pnpm add @streamflow/staking
 ```
 
+## Composable API
+
+The helpers live in `@streamflow/staking/solana/api`. Every export carries JSDoc that TypeDoc renders,
+and the flows below name the functions in order.
+
+### Accounts
+
+- `Stake pool`: derived by `deriveStakePoolPDA`; returned by `createFundedStakePool` and
+  `createContinuousStakePool`, and taken by the other flows except `requestUnstake`.
+- `Stake vault`: derived by `deriveStakeVaultPDA`.
+- `Stake mint`: derived by `deriveStakeMintPDA`.
+- `Stake entry`: derived by `deriveStakeEntryPDA`; `requestUnstake` takes it.
+- `Reward pool (fixed)`: derived by `deriveRewardPoolPDA` under the fixed program.
+- `Reward pool (dynamic)`: derived by `deriveRewardPoolPDA` under the dynamic program.
+- `Reward vault`: derived by `deriveRewardVaultPDA`.
+- `Reward entry`: derived by `deriveRewardEntryPDA` under the matching reward program.
+- `Fund delegate`: derived by `deriveFundDelegatePDA`; `createContinuousStakePool` returns it and its token account.
+- `Fee config` and `fee value`: derived by `deriveConfigPDA` and `deriveFeeValuePDA`.
+- `Governor` and `vote`: passed to `claimRewards`; the SDK does not derive them.
+- `Rent sponsor`: derived by `deriveRentSponsorPDA`.
+- Associated token accounts: created by `stake`, `claimRewards`, and `fundRewardPool`.
+
+### Flows
+
+Each flow builds instructions only. Send each instruction group as its own transaction, in the order listed.
+
+Fund-once:
+
+1. `createFundedStakePool(params, invoker, env)` creates the stake pool unless `stakePoolExists`,
+   the fixed reward pool unless `rewardPoolExists`, and the fund group.
+2. `fundRewardPool(params, invoker, env)` tops up an existing fixed pool.
+3. `clawbackRewards(params, invoker, env)` for an expired fixed pool.
+
+Continuous:
+
+1. `createContinuousStakePool(params, invoker, client)` creates the stake pool, the dynamic reward pool
+   with its fund delegate, the seed stake, and the reward entry.
+2. `stake(params, invoker, env)` with `rewardPoolType: "dynamic"` creates a dynamic reward entry.
+
+Lifecycle:
+
+1. `stake(params, invoker, env)`; when `nonce` is omitted, the wrapper picks the first free stake entry nonce.
+2. Seed stake: `createContinuousStakePool` builds it as its third group through
+   `prepareSeedStakeInstructions`, with the reward entry in the next group.
+3. `claimRewards(params, invoker, env)`; set `rewardPoolType: "dynamic"` for a dynamic pool.
+4. Unstake and claim: call `claimRewards`, then `unstake` with `shouldClose: false`.
+5. Unstake and close: call `unstake` with `shouldClose: true`.
+6. `requestUnstake(params, invoker, env)`.
+7. Close a stake entry: use `SolanaStakingClient.closeStakeEntry` after an unstake with `shouldClose: false`.
+
 ## Usage/Examples
 
 #### Create a client
@@ -350,7 +400,7 @@ Stake pools can be configured with `autoUnstake: true` (via `createPoolV2`) to a
 - When auto-unstake is enabled, a worker will unstake on the user's behalf after the lock period ends; 
 - if the stake entry has an associated reward entry from a fixed reward pool, the worker will also claim rewards during the auto-unstake process.
 
-This feature works well with `maxTotalStakeCumulative` — together they allow stake pool creators to have a predictable amount of tokens needed in the reward pool. Without auto-unstake, rewards continue to accumulate past unlock time, which can drain a reward pool unexpectedly.
+This feature works well with `maxTotalStakeCumulative`. Together they allow stake pool creators to have a predictable amount of tokens needed in the reward pool. Without auto-unstake, rewards continue to accumulate past unlock time, which can drain a reward pool unexpectedly.
 
 ```typescript
 const { metadataId: stakePoolPda } = await client.createStakePool({
