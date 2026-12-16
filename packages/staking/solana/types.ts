@@ -105,6 +105,15 @@ export interface CreateRewardPoolArgs extends BaseStakePoolArgs, TokenProgram {
   lastClaimPeriodOpt: BN | null;
 }
 
+export interface CreateDynamicRewardPoolArgs extends TokenProgram {
+  stakePool: Address;
+  rewardMint: Address;
+  nonce: number;
+  permissionless?: boolean;
+  claimPeriod?: BN;
+  claimStartTs?: BN;
+}
+
 export interface UpdateRewardPoolArgs {
   stakePool: Address;
   rewardAmount: BN | null;
@@ -121,6 +130,23 @@ export interface CreateFundDelegateArgs extends TokenProgram {
   startTs: BN;
   period: BN;
   expiryTs: BN;
+  /**
+   * Reward pool mint. Required when the reward pool account does not exist on-chain yet,
+   * e.g. when the instruction is built in the same batch as the pool creation.
+   * Falls back to the on-chain reward pool mint when omitted.
+   */
+  mint?: Address;
+}
+
+/**
+ * Stake with explicitly derived accounts, so the stake entry, stake mint and reward entry
+ * can be created in the same batch that creates the stake pool.
+ */
+export interface SeedStakeArgs extends BaseStakePoolArgs, TokenProgram {
+  nonce: number;
+  amount: BN;
+  duration: BN;
+  isNative?: boolean;
 }
 
 export interface CreateFundDelegatePrepareResult extends IPrepareResult {
