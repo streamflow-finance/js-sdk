@@ -28,7 +28,7 @@ import type { ICreateLockParams, ICreateLockBatchParams, ICreateVestingParams, I
 await createLock(
   {
     recipient: "Wallet...", tokenId: "Mint...",
-    amount: new BN(1_000_000_000),  // raw units — MUST be > 1
+    amount: new BN(1_000_000_000),  // raw units — MUST be >= 1
     unlockDate: 1735689600,          // unix timestamp — used as both start and cliff
     name: "Team Lock",
     transferableByRecipient: false,  // only configurable flag, defaults false
@@ -38,7 +38,7 @@ await createLock(
 );
 ```
 
-**Hardcoded internals — never set these on input:** `period=1`, `cliffAmount=amount-1`, `amountPerPeriod=BN(1)`, all cancel/topup/withdrawal flags `false`. Required for `isTokenLock()` classification.
+**Hardcoded internals — never set these on input:** `period=1`, `cliffAmount=amount`, `amountPerPeriod=BN(1)`, all cancel/topup/withdrawal flags `false`. Required for `isTokenLock()` classification.
 
 ## `createVesting`
 
@@ -72,7 +72,7 @@ periods    = floor(duration / period)
 result     = ceil(remaining / periods)
 ```
 
-**Classification gotcha:** `cliffAmount` close to `amount` (within 1) causes the stream to classify as Lock, not Vesting.
+**Classification gotcha:** `cliffAmount` close to `amount` (within 1), with the stream ending within 1 second of the cliff, causes the stream to classify as Lock, not Vesting.
 
 ## `createLockBatch` / `createVestingBatch`
 
@@ -91,7 +91,7 @@ await createVestingBatch(
 );
 ```
 
-- Lock batch: each recipient auto-gets `cliffAmount = r.amount - 1`, `amountPerPeriod = BN(1)`
+- Lock batch: each recipient auto-gets `cliffAmount = r.amount`, `amountPerPeriod = BN(1)`
 - Vesting batch: `amountPerPeriod` computed independently per recipient; explicit `r.amountPerPeriod` skips auto-compute
 - Batch vesting does **not** support `initialAllocation`
 

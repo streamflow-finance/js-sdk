@@ -72,8 +72,9 @@ Before creating and manipulating streams, a Solana client instance must be creat
 
 ```javascript
 // Solana
-import { StreamflowSolana } from "@streamflow/stream";
-const solanaClient = new StreamflowSolana.SolanaStreamClient(
+// Types used below (ICreateStreamData, ICreateAlignedStreamData, IWithdrawData, ...) are exported from the same package
+import { SolanaStreamClient } from "@streamflow/stream";
+const client = new SolanaStreamClient(
   "https://api.mainnet-beta.solana.com"
 );
 ```
@@ -110,11 +111,10 @@ For creating multiple Streams at once see [Create Multiple Streams](#create-mult
 
 ### Streamflow App Vesting criteria
 
-The categorization criteria and other helper functions are defined in [contractUtils.ts](./common/contractUtils.ts)
+The categorization criteria and other helper functions are defined in [contractUtils.ts](./solana/contractUtils.ts)
 
 ```javascript
   return (
-    !streamData.canTopup &&
     !isCliffCloseToDepositedAmount(streamData) &&
     !isDynamicLock(streamData.minPrice, streamData.maxPrice, streamData.minPercentage, streamData.maxPercentage)
   );
@@ -134,7 +134,7 @@ const twoWeeks = day * 14;
 const remainingAmount = totalAmount.sub(cliffAmount);
 const amountPerPeriod = remainingAmount.divn(twoWeeks); 
 
-const createVestingParams: Types.ICreateStreamData = {
+const createVestingParams: ICreateStreamData = {
   recipient: "4ih00075bKjVg000000tLdk4w42NyG3Mv0000dc0M00", // Recipient address.
   tokenId: "DNw99999M7e24g99999999WJirKeZ5fQc6KY999999gK", // Token mint address.
   start: 1643363040, // In this case start time will be the time of unlock
@@ -156,27 +156,35 @@ try {
 
 // Creating the transaction yourself
 // note: in this case you do not have to pass a Signer or Keypair in solanaCreateParams, you can pass only the PublicKey
-const { ixs } = await client.prepareCreateStreamInstructions(createVestingParams, solanaCreateParams)
+const { ixs } = await client.prepareCreateInstructions(createVestingParams, solanaCreateParams)
 ```
 
 ## Create a Token Lock
 
-A token lock is a Stream that has specific configuration making the unlock happen (almost) instantenously at a certain point in time. For a Stream to be considered a Token Lock in the Streamflow App it must match the criteria defined in the `isTokenLock` function (or for the `buildStreamType` type function to return `StreamType.Lock`). The Stream must not allow top-ups or auto-withdrawal and it can not be transferable by the sender or cancelable by either the sneder or the recipient. The `cliffAmount` must be equal to or greater than `depositedAmount.subn(1)`. Dynamic (price-based) locks conform to a different criteria.
+A token lock is a Stream that has specific configuration making the unlock happen (almost) instantenously at a certain point in time. For a Stream to be considered a Token Lock in the Streamflow App it must match the criteria defined in the `isTokenLock` function (or for the `buildStreamType` type function to return `StreamType.Lock`). The Stream must not allow top-ups or auto-withdrawal and it can not be transferable by the sender or cancelable by either the sneder or the recipient. The `cliffAmount` must be equal to or greater than `depositedAmount.subn(1)` and the stream must end at most 1 second after the cliff. Dynamic (price-based) locks conform to a different criteria.
 
 ### Streamflow app token lock criteria
 
-The categorization criteria and other helper functions are defined in [contractUtils.ts](./common/contractUtils.ts)
+The categorization criteria and other helper functions are defined in [contractUtils.ts](./solana/contractUtils.ts)
 
 ```javascript
-return (
-  !streamData.canTopup &&
-  !streamData.automaticWithdrawal &&
-  !streamData.cancelableBySender &&
-  !streamData.cancelableByRecipient &&
-  !streamData.transferableBySender &&
-  (isCliffCloseToDepositedAmount(streamData) ||
-    isDynamicLock(streamData.minPrice, streamData.maxPrice, streamData.minPercentage, streamData.maxPercentage))
-);
+if (
+  streamData.canTopup ||
+  streamData.automaticWithdrawal ||
+  streamData.cancelableBySender ||
+  streamData.cancelableByRecipient ||
+  streamData.transferableBySender
+) {
+  return false;
+}
+if (isDynamicLock(streamData.minPrice, streamData.maxPrice, streamData.minPercentage, streamData.maxPercentage)) {
+  return true;
+}
+if (isCliffCloseToDepositedAmount(streamData)) {
+  // when cliff and end are known, the stream must end at most 1 second after the cliff
+  return streamData.cliff === undefined || streamData.end === undefined || streamData.end - streamData.cliff <= 1;
+}
+return false;
 
 const isCliffCloseToDepositedAmount = (streamData: { depositedAmount: BN; cliffAmount: BN }): boolean => {
 return streamData.cliffAmount.gte(streamData.depositedAmount.sub(new BN(1)));
@@ -186,9 +194,9 @@ return streamData.cliffAmount.gte(streamData.depositedAmount.sub(new BN(1)));
 ```javascript
 const tokenDecimals = 9; 
 const totalAmount = getBN(1000, tokenDecimals);
-const cliffAmount = totalAmount.subn(1);
+const cliffAmount = totalAmount; // the whole amount unlocks at the cliff
 
-const createTokenLockParams: Types.ICreateStreamData = {
+const createTokenLockParams: ICreateStreamData = {
   recipient: "4ih00075bKjVg000000tLdk4w42NyG3Mv0000dc0M00", // Recipient address.
   tokenId: "DNw99999M7e24g99999999WJirKeZ5fQc6KY999999gK", // Token mint address.
   start: 1643363040, // In this case start time will be the time of unlock
@@ -196,7 +204,7 @@ const createTokenLockParams: Types.ICreateStreamData = {
   period: 1, // 1 second
   cliff: 1643363040, // Cliff should match start
   cliffAmount: cliffAmount, // Amount unlocked at the "cliff" timestamp.
-  amountPerPeriod: new BN(1), // Remaining "1" which is smallest token denominator will be unlocked in 1 second
+  amountPerPeriod: new BN(1), // Must be non-zero; nothing is left to unlock after the cliff
   name: "Transfer to Jane Doe.", // The stream name or subject.
   // The settings below are only necessary if you wish the Stream to be labelled as a Token Lock on the Streamflow App (or if you use the smae criteria for categorization of Streams)
   canTopup: false, 
@@ -215,7 +223,7 @@ try {
 
 // Creating the transaction yourself
 // note: in this case you do not have to pass a Signer or Keypair in solanaCreateParams, you can pass only the PublicKey
-const { ixs } = await client.prepareCreateStreamInstructions(createTokenLockParams, solanaCreateParams)
+const { ixs } = await client.prepareCreateInstructions(createTokenLockParams, solanaCreateParams)
 ```
 
 ## Create a Price-based Stream (Aligned)
@@ -237,7 +245,7 @@ The following code will create a Price-based Stream that adjusts its unlock rate
 ```javascript
 const tokenDecimals = 9; 
 const totalAmount = getBN(1000, tokenDecimals);
-const cliffAmount = getBN(100, tokenDecimals);
+const cliffAmount = new BN(0); // price-based streams don't support a cliff
 
 const day = 60 * 60 * 24; // in seconds
 const twoWeeks = day * 14;
@@ -248,7 +256,7 @@ const baseAmountPerPeriod = remainingAmount.divn(twoWeeks);
 
 const priceOracleAddress = await fetch(`https://oracle-api.streamflow.finance/oracle/${mint}`).then(res => res.json()).then(data => data.address);
 
-const createPriceBasedParams: Types.ICreateAlignedStreamData = {
+const createPriceBasedParams: ICreateAlignedStreamData = {
   recipient: "4ih00075bKjVg000000tLdk4w42NyG3Mv0000dc0M00", // Recipient address.
   tokenId: mint, // Token mint address.
   start: 1643363040, // Timestamp (in seconds) when the stream starts.
@@ -277,7 +285,7 @@ try {
 } catch (exception) {
 }
 
-const { ixs } = await client.prepareCreateStreamInstructions(createPriceBasedParams, solanaCreateParams)
+const { ixs } = await client.prepareCreateInstructions(createPriceBasedParams, solanaCreateParams)
 ```
 ## Create a Price-based Lock
 
@@ -293,7 +301,7 @@ const totalAmount = new BN(1000000);
 const amountPerPeriod = totalAmount;
 const cliffAmount = new BN(0); // No cliff for price-based lock
 
-const createPriceBasedParams: Types.ICreateAlignedStreamData = {
+const createPriceBasedParams: ICreateAlignedStreamData = {
   recipient: "4ih00075bKjVg000000tLdk4w42NyG3Mv0000dc0M00", // Recipient address.
   tokenId: mint, // Token mint address.
   start: 1643363040, // Timestamp (in seconds) when the stream starts.
@@ -365,7 +373,7 @@ All standard stream properties (like `amount`, `withdrawnAmount`, `unlocked()`, 
 This covers arbitrary configuration for creating a Stream - depending on the configuration it may fall into different categories in the Streamflow App if the Streamflow protocol is used. For more details on automatic withdrawal see [Automatic Withdrawal](#automatic-withdrawal).
 
 ```javascript
-const createStreamParams: Types.ICreateStreamData = {
+const createStreamParams: ICreateStreamData = {
   recipient: "4ih00075bKjVg000000tLdk4w42NyG3Mv0000dc0M00", // Recipient address.
   tokenId: "DNw99999M7e24g99999999WJirKeZ5fQc6KY999999gK", // Token mint address.
   start: 1643363040, // Timestamp (in seconds) when the stream/token vesting starts.
@@ -449,7 +457,7 @@ interface ICreateResult {
 To fetch the unlocked amount from a Stream see [Fetching unlocked amount](#fetching-unlocked-amount)
 
 ```javascript
-const withdrawStreamParams: Types.IWithdrawData = {
+const withdrawStreamParams: IWithdrawData = {
   id: "AAAAyotqTZZMAAAAmsD1JAgksT8NVAAAASfrGB5RAAAA", // Identifier (address) of a stream to be withdrawn from.
   amount: getBN(100, 9), // Requested amount to withdraw. If stream is completed, the whole amount will be withdrawn.
 };

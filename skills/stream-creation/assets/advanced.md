@@ -16,7 +16,7 @@ Deep reference on how lock and vesting params differ at the protocol and on-chai
 ## Core semantic difference
 
 **Lock = "all-at-once" release**
-`cliffAmount = total - 1`, `amountPerPeriod = BN(1)`, `period = 1` — effectively the entire amount unlocks at the cliff timestamp (which equals `start`). One instant release point.
+`cliffAmount = total`, `amountPerPeriod = BN(1)`, `period = 1` — the entire amount unlocks at the cliff timestamp (which equals `start`). One instant release point.
 
 **Vesting = "gradual" release**
 `amountPerPeriod = divCeil(remaining, periods)`, real configurable `period`, optional cliff, optional initial allocation as a separate bundled stream.
@@ -33,11 +33,11 @@ Deep reference on how lock and vesting params differ at the protocol and on-chai
 | `cancelableByRecipient` | always `false` | always `false` — same |
 | `automaticWithdrawal` | always `false` | user-controlled; `false` for dynamic/price type |
 | `withdrawalFrequency` | `0` | `period` when auto-withdrawal on, else `0` |
-| `canTopup` | always `false` | `true` for linear vesting |
+| `canTopup` | always `false` | user-controlled, defaults `false` |
 | `transferableBySender` | always `false` | user-controlled |
 | `transferableByRecipient` | configurable | user-controlled |
-| `amountPerPeriod` | `BN(1)` (dust) | `divCeil(remaining, periods)` |
-| `cliffAmount` (recipient) | `total - BN(1)` | from user input or `BN(0)` |
+| `amountPerPeriod` | `BN(1)` (non-zero, unused) | `divCeil(remaining, periods)` |
+| `cliffAmount` (recipient) | `total` | from user input or `BN(0)` |
 
 ---
 
@@ -50,8 +50,9 @@ A stream is classified as a lock when ALL of:
 - `cancelableByRecipient === false`
 - `transferableBySender === false`
 - `cliffAmount >= depositedAmount - 1`
+- the stream ends at most 1 second after the cliff (when `cliff` and `end` are known)
 
-The last condition is the dangerous one — a vesting with a very large `cliffAmount` will silently reclassify as a lock.
+The cliff condition is the dangerous one — a vesting with a very large `cliffAmount` will silently reclassify as a lock.
 
 ---
 
