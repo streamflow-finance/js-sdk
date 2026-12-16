@@ -102,6 +102,8 @@ const solanaInteractParams = {
 
 > NOTE: All timestamp parameters are in seconds.
 
+Each function returns instructions and does not send. See [Stream creation](../../skills/stream-creation/SKILL.md) for the lock and vesting builders.
+
 ## Create a Vesting Stream
 
 Vesting Streams are a type of Stream used to linearly unlock a given amount of tokens over a period of time. You can specify the amount, cliff, start time and releasePeriod along with other configuration that controls who can transfer or cancel the contract. For a Stream to be considered Vesting in the Streamflow App it has to match the criteria from the `isVesting` helper function (or `buildStreamType` returns `StreamType.Vesting`). The cliff amount must not be too close to the total amount and it must not be a Dynamic token lock.
@@ -225,6 +227,8 @@ try {
 // note: in this case you do not have to pass a Signer or Keypair in solanaCreateParams, you can pass only the PublicKey
 const { ixs } = await client.prepareCreateInstructions(createTokenLockParams, solanaCreateParams)
 ```
+
+`transferableByRecipient` defaults to `false`, and the recipient can only withdraw. To let the recipient transfer the stream, set it to `true`.
 
 ## Create a Price-based Stream (Aligned)
 
