@@ -3,6 +3,7 @@ import { executeTransaction, executeMultipleTransactions } from "@streamflow/com
 import type { BatchExecuteResult, BuiltTransaction, ExecutionEnv } from "./types.js";
 import { resolveConnection } from "./types.js";
 
+/** Sends one built transaction and returns its signature. */
 export async function execute(builtTx: BuiltTransaction, env: ExecutionEnv): Promise<string> {
   const connection = resolveConnection(env);
 
@@ -22,6 +23,7 @@ export async function execute(builtTx: BuiltTransaction, env: ExecutionEnv): Pro
   );
 }
 
+/** Sends built transactions in parallel; all must share one blockhash or it throws. */
 export async function executeBatch(
   builtTransactions: BuiltTransaction[],
   env: ExecutionEnv,
@@ -70,6 +72,7 @@ export async function executeBatch(
   return { signatures, errors };
 }
 
+/** Sends built transactions one at a time and collects signatures and errors. */
 export async function executeBatchSequential(
   builtTransactions: BuiltTransaction[],
   env: ExecutionEnv,

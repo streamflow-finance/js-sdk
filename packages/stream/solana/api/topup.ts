@@ -5,6 +5,7 @@ import type { ITopUpData } from "../types.js";
 import type { Env, InstructionResult, Invoker, NativeOptions } from "./types.js";
 import { createClientFromEnv, normalizeInvoker } from "./types.js";
 
+/** Builds topup instructions for one stream. */
 export async function topup(
   params: ITopUpData,
   invoker: Invoker,

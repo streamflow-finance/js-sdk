@@ -11,6 +11,7 @@ function isWalletAdapter(signer: SignerInput): signer is SignerWalletAdapter {
   return "signTransaction" in signer;
 }
 
+/** Signs the transaction with each keypair or wallet adapter and returns it. */
 export async function sign(transaction: VersionedTransaction, signers: SignerInput[]): Promise<VersionedTransaction> {
   for (const signer of signers) {
     if (isKeypair(signer)) {
