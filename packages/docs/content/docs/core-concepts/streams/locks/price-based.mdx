@@ -29,19 +29,30 @@ When the oracle reports `currentPrice >= maxPrice`, the entire amount becomes cl
 
 ## Parameters
 
-| Parameter        | Type                      | Required | Description                                          |
-| ---------------- | ------------------------- | -------- | ---------------------------------------------------- |
-| `recipient`      | `string`                  | ✓        | Recipient wallet address                             |
-| `tokenId`        | `string`                  | ✓        | Token mint address                                   |
-| `amount`         | `BN`                      | ✓        | Amount to lock                                       |
-| `maxPrice`       | `number`                  | ✓        | Price at which full unlock triggers (USD)            |
-| `oracleType`     | `"pyth" \| "switchboard"` | ✓        | On-chain oracle program to use                       |
-| `priceOracle`    | `string`                  | ✓        | Oracle account public key for the token's price feed |
-| `name`           | `string`                  | ✓        | Display name                                         |
-| `start`          | `number`                  | ✓        | Unix timestamp when the lock begins                  |
-| `cliff`          | `number`                  | -        | Same as `start` for a lock                           |
-| `partner`        | `string`                  | -        | Partner address for custom fee rates                 |
-| `tokenProgramId` | `string`                  | -        | For Token-2022 mints                                 |
+| Parameter                 | Type                                | Required | Description                                               |
+| ------------------------- | ----------------------------------- | -------- | --------------------------------------------------------- |
+| `recipient`               | `string`                            | ✓        | Recipient wallet address                                  |
+| `tokenId`                 | `string`                            | ✓        | Token mint address                                        |
+| `amount`                  | `BN`                                | ✓        | Amount to lock                                            |
+| `name`                    | `string`                            | ✓        | Display name                                              |
+| `start`                   | `number`                            | ✓        | Unix timestamp when the lock begins                       |
+| `cliff`                   | `number`                            | ✓        | Same as `start`                                           |
+| `cliffAmount`             | `BN`                                | ✓        | `BN(0)` - price-based locks don't support a cliff         |
+| `period`                  | `number`                            | ✓        | Seconds between releases                                  |
+| `amountPerPeriod`         | `BN`                                | ✓        | Full `amount`, released once the price target is hit      |
+| `maxPrice`                | `number`                            | ✓        | Price at which full unlock triggers (USD)                 |
+| `minPrice`                | `number`                            | ✓        | `maxPrice - 1`                                            |
+| `minPercentage`           | `number`                            | ✓        | `0`                                                       |
+| `maxPercentage`           | `number`                            | ✓        | `100`                                                     |
+| `canTopup`                | `boolean`                           | ✓        | `false` for a lock                                        |
+| `cancelableBySender`      | `boolean`                           | ✓        | `false` for a lock                                        |
+| `cancelableByRecipient`   | `boolean`                           | ✓        | `false` for a lock                                        |
+| `transferableBySender`    | `boolean`                           | ✓        | `false` for a lock                                        |
+| `transferableByRecipient` | `boolean`                           | ✓        | Whether the recipient can transfer the lock               |
+| `oracleType`              | `"pyth" \| "switchboard" \| "test"` | ✓        | On-chain oracle program - `"test"` for Streamflow oracles |
+| `priceOracle`             | `string`                            | ✓        | Oracle account public key for the token's price feed      |
+| `partner`                 | `string`                            | -        | Partner address for custom fee rates                      |
+| `tokenProgramId`          | `string`                            | -        | For Token-2022 mints                                      |
 
 ## Code example
 
@@ -67,12 +78,12 @@ const { txId, metadataId } = await client.create(
     tokenId: "TokenMintAddress...",
     amount: new BN(1_000_000_000), // 1000 tokens at 6 decimals
 
-    // Schedule - price-based lock uses a single synthetic period
+    // Schedule - price-based locks don't support a cliff; the price gate controls the unlock
     start,
     cliff: start,
-    period: 1,
-    cliffAmount: new BN(1_000_000_000).subn(1), // amount - 1
-    amountPerPeriod: new BN(1), // dust amount
+    period: 60, // seconds between price checks
+    cliffAmount: new BN(0), // no cliff for price-based locks
+    amountPerPeriod: new BN(1_000_000_000), // full amount, released once the price target is hit
 
     // Lock flags - all hardcoded false for locks
     canTopup: false,

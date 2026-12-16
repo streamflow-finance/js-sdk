@@ -137,7 +137,7 @@ const cancelIxs = await client.prepareCancelInstructions(
 
 const topupIxs = await client.prepareTopupInstructions(
   { id: streamId, amount: new BN(1_000_000) },
-  { invoker, isNative: false }, // prepareTopupInstructions requires a full Keypair or WalletAdapter, not { publicKey }
+  { invoker: { publicKey: invoker.publicKey }, isNative: false },
 );
 ```
 
@@ -154,12 +154,6 @@ Full `prepare*Instructions` pairs available on `SolanaStreamClient`:
 | `prepareTopupInstructions()`    | Add tokens to extend a stream   |
 | `prepareTransferInstructions()` | Change the stream recipient     |
 | `prepareUpdateInstructions()`   | Update release rate or flags    |
-
-<Callout type="warn">
-  `prepareTopupInstructions` requires a full `Keypair` or `SignerWalletAdapter` as the `invoker` - not a bare `
-  {publicKey}` object. This is different from all other `prepare*Instructions` methods, which accept `{publicKey}`. The
-  stricter requirement exists because topup may need to wrap SOL.
-</Callout>
 
 ### `@streamflow/staking` - SolanaStakingClient
 

@@ -40,7 +40,9 @@ The protocol does not store a stream type field on-chain. Instead, it derives th
 - `cliffAmount >= depositedAmount - 1`
 - The stream ends at most 1 second after the cliff
 
-**A stream is classified as Vesting when any of the above conditions are not met** - at least one flag is `true`, the cliff amount is meaningfully below the total deposited, or the stream runs more than 1 second past the cliff.
+A price-based stream whose prices match the `isDynamicLock()` criteria (see [Price-Based Locks](/docs/core-concepts/streams/locks/price-based)) is also classified as a Lock once all flags are `false`, regardless of the cliff.
+
+**A stream is classified as Vesting when any of the above conditions are not met and it is not a price-based lock** - at least one flag is `true`, the cliff amount is meaningfully below the total deposited, or the stream runs more than 1 second past the cliff.
 
 <Callout type="warn">
   The cliff condition is the easy one to accidentally trigger. A vesting stream with a very large `cliffAmount` (within

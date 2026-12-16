@@ -24,25 +24,29 @@ Each period, the oracle price is checked against the range `[minPrice, maxPrice]
 
 ## Parameters
 
-| Parameter            | Type                      | Required | Description                                          |
-| -------------------- | ------------------------- | -------- | ---------------------------------------------------- |
-| `recipient`          | `string`                  | ✓        | Recipient wallet address                             |
-| `tokenId`            | `string`                  | ✓        | Token mint address                                   |
-| `amount`             | `BN`                      | ✓        | Total amount to vest                                 |
-| `start`              | `number`                  | ✓        | Unix timestamp when vesting begins                   |
-| `period`             | `number`                  | ✓        | Seconds per release interval                         |
-| `amountPerPeriod`    | `BN`                      | ✓        | Max release per period (at `maxPrice`)               |
-| `minPrice`           | `number`                  | ✓        | Price at which `minPercentage` is released           |
-| `maxPrice`           | `number`                  | ✓        | Price at which 100% of `amountPerPeriod` is released |
-| `minPercentage`      | `number`                  | ✓        | Percentage released at `minPrice` (0-100)            |
-| `oracleType`         | `"pyth" \| "switchboard"` | ✓        | On-chain oracle program                              |
-| `priceOracle`        | `string`                  | ✓        | Oracle feed account public key                       |
-| `name`               | `string`                  | ✓        | Display name                                         |
-| `cliff`              | `number`                  | -        | Cliff timestamp - defaults to `start`                |
-| `cliffAmount`        | `BN`                      | -        | Amount released at cliff                             |
-| `cancelableBySender` | `boolean`                 | -        | Defaults `false`                                     |
-| `canTopup`           | `boolean`                 | -        | Defaults `false`                                     |
-| `partner`            | `string`                  | -        | Partner address for custom fee rates                 |
+| Parameter                 | Type                                | Required | Description                                                                                |
+| ------------------------- | ----------------------------------- | -------- | ------------------------------------------------------------------------------------------ |
+| `recipient`               | `string`                            | ✓        | Recipient wallet address                                                                   |
+| `tokenId`                 | `string`                            | ✓        | Token mint address                                                                         |
+| `amount`                  | `BN`                                | ✓        | Total amount to vest                                                                       |
+| `start`                   | `number`                            | ✓        | Unix timestamp when vesting begins                                                         |
+| `period`                  | `number`                            | ✓        | Seconds per release interval                                                               |
+| `amountPerPeriod`         | `BN`                                | ✓        | Max release per period (at `maxPrice`)                                                     |
+| `minPrice`                | `number`                            | ✓        | Price at which `minPercentage` is released                                                 |
+| `maxPrice`                | `number`                            | ✓        | Price at which 100% of `amountPerPeriod` is released                                       |
+| `minPercentage`           | `number`                            | ✓        | Percentage released at `minPrice` (0-100)                                                  |
+| `maxPercentage`           | `number`                            | ✓        | Percentage released at `maxPrice` (usually `100`)                                          |
+| `name`                    | `string`                            | ✓        | Display name                                                                               |
+| `cliff`                   | `number`                            | ✓        | Cliff timestamp - usually `start`                                                          |
+| `cliffAmount`             | `BN`                                | ✓        | `BN(0)` - price-based streams don't support a cliff                                        |
+| `cancelableBySender`      | `boolean`                           | ✓        | Whether the sender can cancel                                                              |
+| `cancelableByRecipient`   | `boolean`                           | ✓        | Whether the recipient can cancel                                                           |
+| `transferableBySender`    | `boolean`                           | ✓        | Whether the sender can transfer                                                            |
+| `transferableByRecipient` | `boolean`                           | ✓        | Whether the recipient can transfer                                                         |
+| `canTopup`                | `boolean`                           | ✓        | Whether the stream can be topped up                                                        |
+| `oracleType`              | `"pyth" \| "switchboard" \| "test"` | -        | Oracle program - `"test"` for Streamflow oracles; omit (or `"none"`) for no price tracking |
+| `priceOracle`             | `string`                            | -        | Oracle feed account - required unless `oracleType` is omitted or `"none"`                  |
+| `partner`                 | `string`                            | -        | Partner address for custom fee rates                                                       |
 
 ## Code example
 
