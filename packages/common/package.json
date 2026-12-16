@@ -1,8 +1,17 @@
 {
   "name": "@streamflow/common",
-  "version": "12.1.0",
+  "version": "13.5.0",
   "description": "Common utilities and types used by streamflow packages.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/streamflow-finance/js-sdk.git",
+    "directory": "packages/common"
+  },
   "homepage": "https://github.com/streamflow-finance/js-sdk/",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "type": "module",
   "main": "./dist/cjs/index.cjs",
   "module": "./dist/esm/index.js",
@@ -29,6 +38,7 @@
   "scripts": {
     "build": "rm -rf dist; tsup",
     "tsc:lint": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
     "dev": "tsup --watch",
     "pack": "pnpm build && pnpm pack",
     "lint": "eslint --fix .",

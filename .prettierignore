@@ -1,5 +1,6 @@
 *.md
 pnpm-lock.yaml
 **/descriptor/**
+/.nx/workspace-data
 packages/docs/.react-router/**
 packages/docs/.source/**

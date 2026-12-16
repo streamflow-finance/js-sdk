@@ -150,6 +150,7 @@ export interface IUpdateStreamLayout {
   transferable_by_sender?: number;
   transferable_by_recipient?: number;
   cancelable_by_sender?: number;
+  stream_name?: Uint8Array;
 }
 
 export interface ITopupStreamLayout {
@@ -161,4 +162,5 @@ export interface IPartnerLayout {
   creation_fee: number;
   auto_claim_fee: number;
   token_fee_percent: number;
+  token_lock_token_fee_percent: number;
 }

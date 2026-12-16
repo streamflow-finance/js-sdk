@@ -59,7 +59,7 @@
     "eslint": "^8.56.0",
     "eslint-import-resolver-typescript": "3.8.3",
     "husky": "^8.0.0",
-    "lerna": "7.4.2",
+    "lerna": "^9.0.7",
     "lint-staged": "^13.1.0",
     "prettier": "^3.2.5",
     "publint": "0.3.8",
@@ -69,8 +69,9 @@
     "vitest": "^2.1.9"
   },
   "version": "4.0.1",
+  "packageManager": "pnpm@9.15.9",
   "engines": {
-    "node": ">=18"
+    "node": ">=26.12.1"
   },
   "lint-staged": {
     "*.{ts,tsx,js,cjs,mjs,cts,json,yml,yaml}": "prettier --write"
