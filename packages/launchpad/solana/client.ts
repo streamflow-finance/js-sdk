@@ -199,7 +199,7 @@ export class SolanaLaunchpadClient {
       throw new Error("Price oracle is required for the specified oracle type");
     }
 
-    receiver = receiver ?? getAssociatedTokenAddressSync(quoteMintKey, authority);
+    receiver = receiver ?? getAssociatedTokenAddressSync(quoteMintKey, authority, true, pk(tokenProgramId));
     const oracle = priceOracle ?? deriveTestOraclePDA(this.dynamicVestingId, baseMintKey, authority);
     const launchpadPDA = deriveLaunchpadPDA(this.program.programId, baseMintKey, nonce);
 
