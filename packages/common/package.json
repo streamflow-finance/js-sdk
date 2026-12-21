@@ -25,6 +25,14 @@
       "import": "./dist/esm/index.js",
       "require": "./dist/cjs/index.cjs"
     },
+    "./kit": {
+      "types": {
+        "import": "./dist/esm/solana/kit/index.d.ts",
+        "require": "./dist/cjs/solana/kit/index.d.cts"
+      },
+      "import": "./dist/esm/solana/kit/index.js",
+      "require": "./dist/cjs/solana/kit/index.cjs"
+    },
     "./rpc": {
       "types": {
         "import": "./dist/esm/solana/rpc/index.d.ts",
@@ -46,7 +54,16 @@
     "prepublishOnly": "pnpm run lint && pnpm run build"
   },
   "gitHead": "a37306eba0e762af096db642fa22f07194014cfd",
+  "peerDependencies": {
+    "@solana/kit": "^8.7.0"
+  },
+  "peerDependenciesMeta": {
+    "@solana/kit": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@solana/kit": "8.7.0",
     "@streamflow/eslint-config": "workspace:*",
     "@types/bn.js": "5.1.1",
     "typescript": "^5.6.3"

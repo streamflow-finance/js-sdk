@@ -45,6 +45,37 @@ npm i -s @streamflow/common @streamflow/distributor
 yarn add @streamflow/common @streamflow/distributor
 ```
 
+### Build a Solana V1 message with Kit
+
+For wallets and clusters that support V1, install `@streamflow/common` and `@solana/kit@^8.7.0` (Node.js 20.18+).
+The optional `@streamflow/common/kit` entry builds an unsigned message from prepared instructions.
+The existing V0 send helpers are unchanged.
+
+```ts
+import { address, blockhash, compileTransaction } from "@solana/kit";
+import { createV1TransactionMessage } from "@streamflow/common/kit";
+
+const instructions = await client.prepareTransferInstructions(
+  { id, newRecipient },
+  { invoker, computeLimit: 100_001, computePrice: 50_000 },
+);
+const latest = await connection.getLatestBlockhash();
+const message = createV1TransactionMessage(instructions, {
+  feePayer: address(invoker.publicKey.toBase58()),
+  lifetime: {
+    blockhash: blockhash(latest.blockhash),
+    lastValidBlockHeight: BigInt(latest.lastValidBlockHeight),
+  },
+  loadedAccountsDataSizeLimit: 4_000_000, // Choose a byte limit for your accounts.
+});
+const unsignedTransaction = compileTransaction(message);
+```
+
+Supply a positive loaded account data limit in bytes. The adapter moves the compute limit into the V1 header
+and rounds the total priority fee up to 5,001 lamports in this example. For instructions without budget settings, pass `computeUnitLimit` and optionally
+`priorityFeeLamports` (total lamports as a bigint, zero by default). Duplicate settings and unsupported budget
+instructions throw. The caller collects all required signatures and submits the transaction.
+
 ## Environments
 For web browser runtimes polyfills might be required. SDKs use `node:` prefixed modules, for instance: `node:crypto`. However, transitive 3rd parties might use non-prefixed modules so both ways of importing should be polyfilled.
 
