@@ -22,6 +22,11 @@ export async function estimateComputeUnitPrice(
   return estimate(resolveTransactionAccounts(testTx).writableAccounts);
 }
 
+/**
+ * Runs `createFn` and resolves function-valued `computePrice` and `computeLimit` against a test transaction built from the returned instructions. The test transaction uses the invoker as fee payer and the all-ones blockhash. Calls `createFn` again with the resolved numbers and returns that result, or the first result when neither value is a function.
+ *
+ * Gotcha: `prepareBaseInstructions` ignores function-valued `computePrice` and `computeLimit`, and `buildTransaction` applies only numeric values, so resolve estimators before you call either.
+ */
 export async function createAndEstimateTransaction<
   ParamsT extends ITransactionExtResolved<IInteractExt>,
   CreateFn extends (extParams: ParamsT) => Promise<TransactionInstruction[]>,
