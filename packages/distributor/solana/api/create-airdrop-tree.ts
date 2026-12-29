@@ -1,5 +1,5 @@
 import BN from "bn.js";
-import { type AmountLike } from "@streamflow/common";
+import { httpError, type AmountLike } from "@streamflow/common";
 
 import { DEFAULT_AIRDROP_API_URL, type AirdropApiEnv } from "./types.js";
 
@@ -66,18 +66,14 @@ export async function createAirdropTree(
   body.append("name", params.name);
   body.append("mint", params.mint);
 
-  const res = await fetch(url, {
+  const res = await (env.fetchImpl ?? fetch)(url, {
     method: "POST",
     headers: {
       "x-api-key": params.apiKey,
     },
     body,
   });
-
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`Airdrop tree API error: ${res.status} ${res.statusText}${text ? ` - ${text}` : ""}`);
-  }
+  if (!res.ok) throw await httpError("Airdrop tree API error", res);
 
   const response = (await res.json()) as CreateAirdropTreeResponse;
 

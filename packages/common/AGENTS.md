@@ -12,6 +12,7 @@ common/
 │   ├── utils.ts            # BN helpers, handleContractError(), sleep()
 │   ├── assertions.ts       # invariant(), assertHasPublicKey()
 │   ├── env.ts              # isDev boolean
+│   ├── http-error.ts       # httpError(message, res): failed Response → Error with that message, status + body in cause
 │   └── fetch-token-price.ts
 ├── solana/
 │   ├── index.ts            # Barrel: re-exports types, utils, instructions, filters, RPC

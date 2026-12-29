@@ -1,3 +1,5 @@
+import { httpError } from "@streamflow/common";
+
 import type { ContractSchema } from "./types.js";
 
 export interface ApiClientOptions {
@@ -26,15 +28,9 @@ export const createClient = (options?: ApiClientOptions): ApiClient => {
   const fetchResource = async <T>(url: string, options?: RequestInit): Promise<T> => {
     const res = await fetchFn(url, {
       method: "GET",
-      headers: { "Content-Type": "application/json" },
       ...(options ?? {}),
     });
-    if (!res.ok) {
-      const text = await res.text().catch(() => "");
-      throw new Error(`Tabularium API error`, {
-        cause: new Error(`: ${res.status} ${res.statusText}${text ? ` - ${text}` : ""}`),
-      });
-    }
+    if (!res.ok) throw await httpError("Tabularium API error", res);
     return res.json() as unknown as T;
   };
 

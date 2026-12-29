@@ -22,6 +22,7 @@ type EnvBase = {
   cluster?: ICluster;
   apiUrl?: string;
   apiKey?: string;
+  fetchImpl?: typeof fetch;
   client?: SolanaDistributorClient;
 };
 
@@ -35,6 +36,8 @@ export type Env = EnvWithConnection | EnvWithRpcUrl;
 export interface AirdropApiEnv {
   /** Defaults to `DEFAULT_AIRDROP_API_URL`. */
   apiUrl?: string;
+  /** Defaults to global `fetch`. */
+  fetchImpl?: typeof fetch;
 }
 
 /** Instructions to sign and send. The helpers never send a transaction. */

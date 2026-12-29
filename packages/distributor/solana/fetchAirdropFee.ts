@@ -1,3 +1,5 @@
+import { httpError } from "@streamflow/common";
+
 export type AirdropFeeResponse = {
   claimFee: string | number;
   claimFeeDynamic?: {
@@ -25,16 +27,10 @@ export const fetchAirdropFee = async (
 
   const res = await fetchFn(url, {
     method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-      ...(apiKey ? { "x-api-key": apiKey } : {}),
-    },
+    headers: apiKey ? { "x-api-key": apiKey } : {},
   });
 
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`Airdrop fee API error: ${res.status} ${res.statusText}${text ? ` - ${text}` : ""}`);
-  }
+  if (!res.ok) throw await httpError("Airdrop fee API error", res);
 
   const json = (await res.json()) as AirdropFeeResponse;
   return json;

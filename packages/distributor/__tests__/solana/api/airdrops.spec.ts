@@ -479,7 +479,7 @@ describe("claimAirdrop()", () => {
         "https://api.example.com/v2/api/airdrops/5a9pojp9UQK6LGNtMujnqmU3hc1XQkiE7un6Xi5s2F6y/claimants/8shVVbXCLRmou9GMkcad8A69E2tZezNBeTiooYSMbVe5",
       );
       expect(init.method).toBe("GET");
-      expect((init.headers as Record<string, string>)["x-api-key"]).toBe("test-api-key");
+      expect(init.headers).toEqual({ "x-api-key": "test-api-key" });
     }
 
     expect(prepareSpy).toHaveBeenCalledTimes(1);
@@ -507,6 +507,33 @@ describe("claimAirdrop()", () => {
 
     const clientIxs = await prepareSpy.mock.results[0]!.value;
     expect(result.instructions).toBe(clientIxs);
+  });
+
+  it("a failed claimant lookup through the injected fetch surfaces the site's message with the response in cause", async () => {
+    const client = makeClient();
+    const injected = vi.fn().mockResolvedValueOnce({
+      ok: false,
+      status: 503,
+      statusText: "Service Unavailable",
+      text: async () => "upstream down",
+    });
+
+    const error = await claimAirdrop(
+      { distributorAddress: DISTRIBUTOR_ADDRESS.toBase58() },
+      { publicKey: INVOKER_PUBLIC_KEY },
+      { ...makeEnv(client), fetchImpl: injected },
+    ).then(
+      () => {
+        throw new Error("expected the lookup to reject");
+      },
+      (e: unknown) => e as Error,
+    );
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).toBe("Airdrop claimant API error");
+    expect((error.cause as Error).message).toBe("503 Service Unavailable - upstream down");
+    expect(injected).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

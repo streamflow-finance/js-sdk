@@ -1,5 +1,5 @@
 import BN from "bn.js";
-import { type AmountLike, toBN } from "@streamflow/common";
+import { httpError, toBN, type AmountLike } from "@streamflow/common";
 
 import { type IClaimData, type IInteractExt } from "../types.js";
 import type { Env, InstructionResult, Invoker } from "./types.js";
@@ -39,18 +39,11 @@ async function fetchClaimant(distributorAddress: string, claimantAddress: string
     claimantAddress,
   )}`;
 
-  const res = await fetch(url, {
+  const res = await (env.fetchImpl ?? fetch)(url, {
     method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-      ...(env.apiKey ? { "x-api-key": env.apiKey } : {}),
-    },
+    headers: env.apiKey ? { "x-api-key": env.apiKey } : {},
   });
-
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`Airdrop claimant API error: ${res.status} ${res.statusText}${text ? ` - ${text}` : ""}`);
-  }
+  if (!res.ok) throw await httpError("Airdrop claimant API error", res);
 
   return (await res.json()) as ClaimantResponse;
 }
