@@ -647,6 +647,9 @@ export class SolanaStakingClient {
     return { publicKey: rewardPoolKey, ixs: [instruction] };
   }
 
+  /**
+   * Builds a dynamic `create_pool` instruction; `governor` defaults to none.
+   */
   async prepareCreateDynamicRewardPoolInstructions(
     {
       stakePool,
@@ -655,6 +658,7 @@ export class SolanaStakingClient {
       permissionless = false,
       claimPeriod = new BN(0),
       claimStartTs = new BN(0),
+      governor,
       tokenProgramId = TOKEN_PROGRAM_ID,
     }: CreateDynamicRewardPoolArgs,
     extParams: IInteractExt,
@@ -668,7 +672,7 @@ export class SolanaStakingClient {
         creator,
         stakePool,
         mint: rewardMint,
-        governor: null,
+        governor: governor ?? null,
         tokenProgram: tokenProgramId,
       })
       .instruction();
@@ -923,7 +927,7 @@ export class SolanaStakingClient {
       })
       .instruction();
 
-    return { ixs: [instruction], tokenAccount };
+    return { ixs: [instruction], publicKey: fundDelegate, tokenAccount };
   }
 
   async updateRewardPool(data: UpdateRewardPoolArgs, extParams: IInteractExt) {

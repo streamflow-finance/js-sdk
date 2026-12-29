@@ -61,6 +61,55 @@ export interface FundedRewards {
 
 export type CreateFundedStakePoolParams = StakePoolInput & FundedRewards;
 
+export function isStakePoolRef<T extends StakePoolInput>(
+  params: T,
+): params is T & StakePoolRef & Partial<Record<keyof NewStakePool, never>> {
+  return "stakePool" in params;
+}
+
+export async function findFreeStakePoolNonce(client: SolanaStakingClient, mint: PublicKey): Promise<number> {
+  const stakePools = await client.searchStakePools({ mint });
+  const usedNonces = new Set(stakePools.map(({ account }) => account.nonce));
+
+  let nonce = 0;
+  while (usedNonces.has(nonce)) {
+    nonce += 1;
+  }
+
+  return nonce;
+}
+
+export interface FundDelegateSchedule {
+  startTs: BN;
+  period: BN;
+  expiryTs: BN;
+}
+
+export interface ContinuousRewards {
+  rewardMint: string | PublicKey;
+  /** Reward pool nonce. Defaults to 0. */
+  rewardPoolNonce?: number;
+  /** Reward pool `permissionless` flag. Defaults to false. */
+  rewardPoolPermissionless?: boolean;
+  /** Minimum seconds between claims. Defaults to 0 (no gating). */
+  claimPeriod?: BN;
+  /** Base timestamp for `claimPeriod`. Defaults to 0. */
+  claimStartTs?: BN;
+  /** Governor account of the same stake pool: claims then require a vote on its active proposal. */
+  governor?: string | PublicKey;
+  /** Funding streamed into the pool by a worker from `startTs` to `expiryTs` every `period`. */
+  fundDelegate: FundDelegateSchedule;
+  rewardTokenProgramId?: string | PublicKey;
+}
+
+export type CreateContinuousStakePoolParams = StakePoolInput & ContinuousRewards;
+
+export type ContinuousStakePoolResult = InstructionGroupsResult & {
+  rewardPool: PublicKey;
+  fundDelegate: PublicKey;
+  fundDelegateTokenAccount: PublicKey;
+};
+
 export type FundRewardPoolParams = Omit<FundPoolArgs, "feeValue" | "rewardPoolType"> & {
   /** Reward pool program variant. Defaults to `"fixed"`. */
   rewardPoolType?: "fixed" | "dynamic";

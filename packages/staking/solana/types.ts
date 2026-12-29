@@ -113,6 +113,7 @@ export interface CreateDynamicRewardPoolArgs extends TokenProgram {
   permissionless?: boolean;
   claimPeriod?: BN;
   claimStartTs?: BN;
+  governor?: Address;
 }
 
 export interface UpdateRewardPoolArgs {
@@ -151,6 +152,8 @@ export interface SeedStakeArgs extends BaseStakePoolArgs, TokenProgram {
 }
 
 export interface CreateFundDelegatePrepareResult extends IPrepareResult {
+  /** Fund delegate account the instruction creates. */
+  publicKey: Address;
   tokenAccount: Address;
 }
 

@@ -16,7 +16,8 @@ export type {
 } from "./types.js";
 export { createContinuousStakePool } from "./create-continuous-stake-pool.js";
 export type {
-  IContinuousStakePoolInstructionGroups,
-  ICreateContinuousStakePoolParams,
-  IFundDelegateSchedule,
-} from "./create-continuous-stake-pool.js";
+  ContinuousRewards,
+  ContinuousStakePoolResult,
+  CreateContinuousStakePoolParams,
+  FundDelegateSchedule,
+} from "./types.js";

@@ -1,167 +1,101 @@
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { type PublicKey, type TransactionInstruction } from "@solana/web3.js";
-import { getBN, invariant, pk } from "@streamflow/common";
-import type BN from "bn.js";
+import { invariant, pk } from "@streamflow/common";
 
-import { type SolanaStakingClient } from "../client.js";
-import { SCALE_PRECISION_FACTOR_BN } from "../constants.js";
-import { deriveFundDelegatePDA, deriveStakeEntryPDA } from "../lib/derive-accounts.js";
-import type { IInteractExt } from "../types.js";
-import type { Invoker } from "./types.js";
-
-export interface IFundDelegateSchedule {
-  startTs: BN;
-  period: BN;
-  expiryTs: BN;
-}
-
-export interface ICreateContinuousStakePoolParams {
-  /** Mint of the staked token. */
-  mint: string | PublicKey;
-  /** Mint of the reward token. May differ from the staked token mint. */
-  rewardMint: string | PublicKey;
-  stakePoolNonce: number;
-  /** Reward pool nonce, defaults to 0. */
-  rewardPoolNonce?: number;
-  /** Nonce of the seed stake entry, defaults to 0. */
-  stakeEntryNonce?: number;
-  minDuration: BN;
-  /** Defaults to `minDuration`. */
-  maxDuration?: BN;
-  /** Defaults to `SCALE_PRECISION_FACTOR`, i.e. no duration-based weight scaling. */
-  maxWeight?: BN;
-  permissionless?: boolean;
-  freezeStakeMint?: boolean;
-  stakeTokenProgramId?: string | PublicKey;
-  rewardTokenProgramId?: string | PublicKey;
-  fundDelegate: IFundDelegateSchedule;
-  /** Set when the staked token is the native mint, so the seed stake amount is wrapped first. */
-  isNative?: boolean;
-}
-
-export interface IContinuousStakePoolInstructionGroups {
-  /**
-   * Instructions split by transaction:
-   * 1. stake pool creation;
-   * 2. dynamic reward pool creation and fund delegate;
-   * 3. seed stake with the associated token accounts;
-   * 4. reward entry for the seed stake.
-   */
-  instructionGroups: TransactionInstruction[][];
-  stakePool: PublicKey;
-  rewardPool: PublicKey;
-  stakeEntry: PublicKey;
-  fundDelegate: PublicKey;
-  /** Token account the fund delegate is topped up with, returned for later funding. */
-  fundDelegateTokenAccount: PublicKey;
-}
+import type { ContinuousStakePoolResult, CreateContinuousStakePoolParams, Env, Invoker } from "./types.js";
+import { createClientFromEnv, findFreeStakePoolNonce, isStakePoolRef } from "./types.js";
 
 /**
- * Builds the instructions that create a continuous staking pool together with a dynamic reward pool.
+ * Builds the instruction groups for creating a continuous stake pool with a dynamic reward pool and
+ * its fund delegate, or for adding that reward pool and fund delegate to an existing stake pool.
+ * Each group comes from one client `prepare*` call and must be sent as a separate transaction.
  *
- * A seed stake of 1 raw token unit is included because `fund_pool` divides by `total_effective_stake`:
- * without it the rewards accumulator cannot update and early funding would be unclaimable.
- *
- * All accounts are derived up front, so the instruction groups can be executed in order even though the stake
- * pool and reward pool do not exist on-chain yet.
+ * Dynamic pools credit all funding received before any stake exists to the first depositor
+ * (`reward_pool.rs:165` in the program); stake before `fundDelegate.startTs` if the creator should
+ * hold the first periods' funding.
  */
 export async function createContinuousStakePool(
-  params: ICreateContinuousStakePoolParams,
+  params: CreateContinuousStakePoolParams,
   invoker: Invoker,
-  client: SolanaStakingClient,
-): Promise<IContinuousStakePoolInstructionGroups> {
-  const authority = invoker.publicKey;
-  invariant(authority, "Invoker publicKey is not set");
+  env: Env,
+): Promise<ContinuousStakePoolResult> {
+  const client = createClientFromEnv(env);
+  const extParams = { invoker };
+  invariant(invoker.publicKey, "Invoker publicKey is not set");
 
-  const extParams: IInteractExt = { invoker };
-  const mint = pk(params.mint);
+  const instructionGroups: TransactionInstruction[][] = [];
+  let stakePool: PublicKey;
+
   const rewardMint = pk(params.rewardMint);
-  const stakeTokenProgramId = pk(params.stakeTokenProgramId ?? TOKEN_PROGRAM_ID);
   const rewardTokenProgramId = pk(params.rewardTokenProgramId ?? TOKEN_PROGRAM_ID);
-  const stakeEntryNonce = params.stakeEntryNonce ?? 0;
   const rewardPoolNonce = params.rewardPoolNonce ?? 0;
-  const minDuration = params.minDuration;
-  const maxDuration = params.maxDuration ?? minDuration;
 
-  const { publicKey: stakePool, ixs: createStakePoolIxs } = await client.prepareCreateStakePoolInstructions(
-    {
-      maxWeight: params.maxWeight ?? SCALE_PRECISION_FACTOR_BN,
-      minDuration,
-      maxDuration,
-      nonce: params.stakePoolNonce,
-      mint,
-      permissionless: params.permissionless ?? false,
-      tokenProgramId: stakeTokenProgramId,
-      freezeStakeMint: params.freezeStakeMint ?? null,
-    },
-    extParams,
-  );
-  const stakePoolPk = pk(stakePool);
+  if (isStakePoolRef(params)) {
+    stakePool = pk(params.stakePool);
+  } else {
+    const mint = pk(params.mint);
+    const nonce = params.nonce ?? (await findFreeStakePoolNonce(client, mint));
+    const stakeTokenProgramId = pk(params.tokenProgramId ?? TOKEN_PROGRAM_ID);
+    const { ixs, publicKey } = await client.prepareCreateStakePoolInstructions(
+      {
+        mint,
+        nonce,
+        maxWeight: params.maxWeight,
+        minDuration: params.minDuration,
+        maxDuration: params.maxDuration,
+        permissionless: params.permissionless,
+        freezeStakeMint: params.freezeStakeMint,
+        unstakePeriod: params.unstakePeriod,
+        maxTotalStakeCumulative: params.maxTotalStakeCumulative,
+        expiryTs: params.expiryTs,
+        autoUnstake: params.autoUnstake,
+        tokenProgramId: stakeTokenProgramId,
+        authority: params.authority,
+      },
+      extParams,
+    );
+    instructionGroups.push(ixs);
+    stakePool = publicKey;
+  }
 
   const { publicKey: rewardPool, ixs: createRewardPoolIxs } = await client.prepareCreateDynamicRewardPoolInstructions(
     {
-      stakePool: stakePoolPk,
+      stakePool,
       rewardMint,
       nonce: rewardPoolNonce,
+      permissionless: params.rewardPoolPermissionless ?? false,
+      claimPeriod: params.claimPeriod,
+      claimStartTs: params.claimStartTs,
+      governor: params.governor,
       tokenProgramId: rewardTokenProgramId,
     },
     extParams,
   );
   const rewardPoolPk = pk(rewardPool);
 
-  const { ixs: createFundDelegateIxs, tokenAccount: fundDelegateTokenAccount } =
-    await client.prepareCreateFundDelegateInstructions(
-      {
-        rewardPool: rewardPoolPk,
-        mint: rewardMint,
-        startTs: params.fundDelegate.startTs,
-        period: params.fundDelegate.period,
-        expiryTs: params.fundDelegate.expiryTs,
-        tokenProgramId: rewardTokenProgramId,
-      },
-      extParams,
-    );
-
-  const { ixs: seedStakeIxs } = await client.prepareSeedStakeInstructions(
+  const {
+    ixs: createFundDelegateIxs,
+    publicKey: fundDelegate,
+    tokenAccount: fundDelegateTokenAccount,
+  } = await client.prepareCreateFundDelegateInstructions(
     {
-      stakePool: stakePoolPk,
-      stakePoolMint: mint,
-      nonce: stakeEntryNonce,
-      amount: getBN(1, 0),
-      duration: minDuration,
-      tokenProgramId: stakeTokenProgramId,
-      isNative: params.isNative ?? false,
-    },
-    extParams,
-  );
-
-  const { ixs: createRewardEntryIxs } = await client.prepareCreateRewardEntryInstructions(
-    {
-      stakePool: stakePoolPk,
-      stakePoolMint: mint,
-      depositNonce: stakeEntryNonce,
-      rewardPoolNonce,
-      rewardMint,
-      rewardPoolType: "dynamic",
+      rewardPool: rewardPoolPk,
+      mint: rewardMint,
+      startTs: params.fundDelegate.startTs,
+      period: params.fundDelegate.period,
+      expiryTs: params.fundDelegate.expiryTs,
       tokenProgramId: rewardTokenProgramId,
     },
     extParams,
   );
 
-  const stakePoolProgramId = client.getCurrentProgramId("stakePoolProgram");
-  const dynamicProgramId = client.getCurrentProgramId("rewardPoolDynamicProgram");
+  instructionGroups.push([...createRewardPoolIxs, ...createFundDelegateIxs]);
 
   return {
-    instructionGroups: [
-      createStakePoolIxs,
-      [...createRewardPoolIxs, ...createFundDelegateIxs],
-      seedStakeIxs,
-      createRewardEntryIxs,
-    ],
-    stakePool: stakePoolPk,
+    instructionGroups,
+    stakePool,
     rewardPool: rewardPoolPk,
-    stakeEntry: deriveStakeEntryPDA(stakePoolProgramId, stakePoolPk, pk(authority), stakeEntryNonce),
-    fundDelegate: deriveFundDelegatePDA(dynamicProgramId, rewardPoolPk),
+    fundDelegate: pk(fundDelegate),
     fundDelegateTokenAccount: pk(fundDelegateTokenAccount),
   };
 }
