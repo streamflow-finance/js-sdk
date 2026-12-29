@@ -11,7 +11,6 @@ export interface IAirdropTreeRecipient {
   category?: string;
 }
 
-/** Tree request: the recipients, the airdrop `name`, the `mint`, and the API key. */
 export interface ICreateAirdropTreeParams {
   recipients: IAirdropTreeRecipient[];
   name: string;
@@ -19,9 +18,6 @@ export interface ICreateAirdropTreeParams {
   apiKey: string;
 }
 
-/**
- * Tree response: the merkle root, `maxNumNodes`, `maxTotalClaim`, and the distributor `address`, `mint`, and `version`.
- */
 export interface ICreateAirdropTreeResult {
   merkleRoot: number[];
   maxNumNodes: BN;

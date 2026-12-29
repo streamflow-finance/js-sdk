@@ -96,7 +96,7 @@ async function buildClaimData(params: ClaimAirdropParams, invoker: Invoker, env:
 /**
  * Returns the claim instructions for the invoker. Without `proof`, fetches the proof and amounts from the API.
  * Throws when the API has no entry for the claimant; a proof you pass yourself is checked on chain. The thrown error
- * includes the API status and body. Does not send.
+ * includes the API status and body.
  */
 export async function claimAirdrop(params: ClaimAirdropParams, invoker: Invoker, env: Env): Promise<InstructionResult> {
   const client = createClientFromEnv(env);

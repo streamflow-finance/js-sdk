@@ -11,7 +11,6 @@ import { invariant, type ICluster, pk } from "@streamflow/common";
 import type { IInitOptions } from "../clients/BaseDistributorClient.js";
 import { SolanaDistributorClient } from "../clients/index.js";
 
-/** Default base URL of the Streamflow airdrop API. */
 export const DEFAULT_AIRDROP_API_URL = "https://api-public.streamflow.finance";
 
 /** Signer that authorizes the instructions: a keypair, a wallet adapter, or an object with a public key. */
@@ -30,14 +29,11 @@ type EnvWithConnection = EnvBase & { connection: Connection };
 
 type EnvWithRpcUrl = EnvBase & { rpcUrl: string };
 
-/**
- * Connection and client options for the instruction helpers. Pass `connection` or `rpcUrl`, or pass `client`.
- * The other options are `cluster`, `commitment`, `programId`, `apiUrl`, and `apiKey`.
- */
+/** Pass `connection` or `rpcUrl`; a given `client` takes precedence over both. */
 export type Env = EnvWithConnection | EnvWithRpcUrl;
 
-/** Options for the tree API call. `apiUrl` defaults to `DEFAULT_AIRDROP_API_URL`. */
 export interface AirdropApiEnv {
+  /** Defaults to `DEFAULT_AIRDROP_API_URL`. */
   apiUrl?: string;
 }
 
@@ -60,10 +56,6 @@ export function resolveInvokerPublicKey(invoker: Invoker): PublicKey {
   return pk(invoker.publicKey);
 }
 
-/**
- * Returns `env.client` when given, otherwise creates a `SolanaDistributorClient` from `connection` or `rpcUrl` and the
- * other options.
- */
 export function createClientFromEnv(env: Env): SolanaDistributorClient {
   if (env.client) {
     return env.client;
