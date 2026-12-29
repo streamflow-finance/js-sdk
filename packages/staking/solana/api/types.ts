@@ -64,7 +64,6 @@ export function resolveConnection(env: Env): Connection {
   throw new Error("Env must provide a client, a connection, or an rpcUrl");
 }
 
-/** Params of a stake pool to create as part of the call. */
 export type NewStakePool = Omit<CreateStakePoolArgs, "nonce"> & { nonce?: number };
 /** An existing stake pool: its address. Token program defaults to SPL Token when the pool exists. */
 export type StakePoolRef = { stakePool: string | PublicKey };
