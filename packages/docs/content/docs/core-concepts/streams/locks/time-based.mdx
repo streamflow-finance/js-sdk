@@ -3,33 +3,15 @@ title: Time-Based Locks
 description: Tokens locked until a Unix timestamp - single cliff release via createLock or SolanaStreamClient.
 ---
 
-import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 import { Callout } from "fumadocs-ui/components/callout";
 
-A time-based lock holds tokens in escrow until a specific Unix timestamp (`unlockDate`). Once that timestamp has passed, the recipient can call `withdraw()` to receive the tokens.
+A time-based lock holds tokens in escrow until a specific Unix timestamp (`unlockDate`), after which the recipient can call `withdraw()` to receive them. Use `createLock` or `SolanaStreamClient` for a single unlock date, and watch that `amount` must be at least 1 and `withdraw` is the only lifecycle operation available after creation.
 
-## Parameters
+## Create a time-based lock
 
-| Parameter                 | Type                  | Required | Description                                 |
-| ------------------------- | --------------------- | -------- | ------------------------------------------- |
-| `recipient`               | `string`              | ✓        | Recipient wallet address                    |
-| `tokenId`                 | `string`              | ✓        | Token mint address                          |
-| `amount`                  | `BN`                  | ✓        | Amount in smallest units - must be `>= 1`   |
-| `unlockDate`              | `number`              | ✓        | Unix timestamp (seconds) when tokens unlock |
-| `name`                    | `string`              | ✓        | Display name for the stream                 |
-| `transferableByRecipient` | `boolean`             | -        | Defaults `false`                            |
-| `partner`                 | `string`              | -        | Partner address for custom fee rates        |
-| `tokenProgramId`          | `string \| PublicKey` | -        | For Token-2022 mints                        |
-
-<Callout type="warn">
-  `amount` must be at least 1 in the token's smallest unit. `buildLockParams()` sets `cliffAmount = amount`, so the full
-  amount unlocks at `unlockDate`.
-</Callout>
-
-## Code example
-
-<Tabs items={["Composable API", "SolanaStreamClient"]}>
-<Tab value="Composable API">
+1. Import `createLock`, `buildTransaction`, `sign`, and `execute` from `@streamflow/stream/solana/api`, and `ICluster` plus `pk` from `@streamflow/common`.
+2. Call `createLock(params, invoker, env)` with `recipient`, `tokenId`, `amount` at least 1, `unlockDate`, `name`, and optional `transferableByRecipient`; `env` is the stream `Env` plus optional `isNative`. It returns instructions, signers, and `metadataPubKey` without sending.
+3. Build with `buildTransaction(result.instructions, { feePayer: invoker.publicKey }, env)`, sign with `[invoker, ...(result.signers ?? [])]`, then call `execute(built, env)`.
 
 ```ts title="create-lock.ts"
 import { Connection, Keypair } from "@solana/web3.js";
@@ -75,8 +57,38 @@ console.log("Stream ID:", streamId);
 console.log("Transaction:", signature);
 ```
 
-</Tab>
-<Tab value="SolanaStreamClient">
+## Why this path
+
+- `SolanaStreamClient.create` sends the transaction in one call, so you cannot inspect instructions, choose a fee payer, or collect multiple signatures first.
+- Using raw `create()` without `buildLockParams` means setting `period: 1`, `cliff: unlockDate`, `cliffAmount: amount`, `amountPerPeriod: new BN(1)`, and every lock flag by hand; `buildLockParams` also enforces `amount >= 1`.
+
+## Price
+
+- Limits: `amount` must be at least 1, `cliff` equals `unlockDate`, `period` is 1, `createLock` has no price-oracle fields, and only `withdraw` is available after creation, after `unlockDate` has passed.
+- Not covered: live-network fee rows, rent, and RPC costs.
+- Change the recommendation for several recipients (`createLockBatch`), gradual vesting (`createVesting`), or a price trigger (see [Price-Based Locks](/docs/core-concepts/streams/locks/price-based)).
+
+## Technical reference
+
+### `ICreateLockParams`
+
+| Parameter                 | Type                  | Required | Description                                                      |
+| ------------------------- | --------------------- | -------- | ---------------------------------------------------------------- |
+| `recipient`               | `string`              | yes      | Recipient wallet address                                         |
+| `tokenId`                 | `string`              | yes      | Token mint address                                               |
+| `amount`                  | `BN`                  | yes      | Amount in smallest units - must be `>= 1`                        |
+| `unlockDate`              | `number`              | yes      | Unix timestamp (seconds) when tokens unlock                      |
+| `name`                    | `string`              | yes      | Display name for the stream                                      |
+| `transferableByRecipient` | `boolean`             | -        | Defaults `false`                                                 |
+| `partner`                 | `string`              | -        | Partner wallet address for the fee share; defaults to the sender |
+| `tokenProgramId`          | `string \| PublicKey` | -        | For Token-2022 mints                                             |
+
+<Callout type="warn">
+  `amount` must be at least 1 in the token's smallest unit. `buildLockParams()` sets `cliffAmount = amount`, so the full
+  amount unlocks at `unlockDate`.
+</Callout>
+
+### Client path with SolanaStreamClient
 
 ```ts title="create-lock.ts"
 import { SolanaStreamClient, ICluster } from "@streamflow/stream";
@@ -112,10 +124,7 @@ console.log("Stream ID:", metadataId);
 console.log("Transaction:", txId);
 ```
 
-</Tab>
-</Tabs>
-
-## After creation
+### After creation
 
 The stream ID (`metadataPubKey` / `metadataId`) is used for all subsequent operations. For locks, only `withdraw` is available - and only after `unlockDate` has passed.
 

@@ -57,6 +57,7 @@ Add tokens to extend the stream's duration. Requires `canTopup: true` at creatio
 import { topup } from "@streamflow/stream/solana/api";
 
 const result = await topup(
+  // amounts are in the mint's base units (divide by 10^decimals for the token amount)
   { id: streamId, amount: new BN(1_000_000) },
   senderInvoker,
   { ...env, isNative: false }, // isNative must match the token used at creation
@@ -71,6 +72,7 @@ await execute(built, env);
 
 ```ts
 const { txId } = await client.topup(
+  // amounts are in the mint's base units (divide by 10^decimals for the token amount)
   { id: streamId, amount: new BN(1_000_000) },
   { invoker: senderKeypair, isNative: false },
 );
@@ -157,6 +159,7 @@ Change the stream's release rate or permission flags. Requires `canUpdateRate: t
 ```ts
 import { update } from "@streamflow/stream/solana/api";
 
+// amounts are in the mint's base units (divide by 10^decimals for the token amount)
 const result = await update({ id: streamId, amountPerPeriod: new BN(200_000) }, senderInvoker, env);
 const built = await buildTransaction(result.instructions, { feePayer: senderInvoker.publicKey }, env);
 await sign(built.transaction, [senderInvoker]);
@@ -170,6 +173,7 @@ await execute(built, env);
 const { txId } = await client.update(
   {
     id: streamId,
+    // amounts are in the mint's base units (divide by 10^decimals for the token amount)
     amountPerPeriod: new BN(200_000),
     // other updatable fields:
     // transferableBySender, transferableByRecipient, cancelableBySender

@@ -5,14 +5,87 @@ description: Oracle-adjusted release amounts - each period scales based on the t
 
 import { Callout } from "fumadocs-ui/components/callout";
 
-Price-based vesting scales the per-period release amount based on an oracle-reported price. As the price rises toward `maxPrice`, the release per period increases proportionally from `minPercentage` toward 100%.
+Price-based vesting scales the per-period release amount based on an oracle-reported price; as the price rises toward `maxPrice`, the release per period increases proportionally from `minPercentage` toward 100%. Use `createPriceVesting` for a composable price-scaled schedule, and watch that `start` must be `0` and `period` at least `30` for the aligned program.
 
-<Callout type="info">
-  Price-based vesting requires `SolanaStreamClient` directly. The `createVesting` and `createVestingBatch` composable
-  wrappers only support linear (time-based) vesting.
-</Callout>
+## Create a price-based vesting stream
 
-## How it works
+1. Build the params with `start: 0`, `period` at least `30`, `amount`, `duration` or `endDate`, `targetDuration`, `maxDuration`, oracle fields, and `name`; `buildPriceVestingParams` turns them into aligned data.
+2. Call `createPriceVesting(params, invoker, env)`, or call `create(buildPriceVestingParams(params), invoker, env)` as in the example below; `env` is the stream `Env` plus optional `isNative`.
+3. Build with `buildTransaction(result.instructions, { feePayer: invoker.publicKey }, env)`, sign with `[invoker, ...(result.signers ?? [])]`, then call `execute(built, env)`.
+
+```ts title="create-price-vesting.ts"
+import fs from "node:fs";
+import { Connection, Keypair } from "@solana/web3.js";
+import BN from "bn.js";
+
+import { ICluster, pk } from "@streamflow/common";
+import { buildPriceVestingParams, buildTransaction, create, execute, sign } from "@streamflow/stream/solana/api";
+
+const connection = new Connection("https://api.mainnet-beta.solana.com", "confirmed");
+const env = {
+  connection,
+  cluster: ICluster.Mainnet,
+  programId: pk("strmRqUCoQUgGUan5YhzUZa6KqdzwX5L6FpUxfmKg5m"),
+};
+
+const secret = JSON.parse(fs.readFileSync(process.env.KEYPAIR_PATH!, "utf-8"));
+const invoker = Keypair.fromSecretKey(Uint8Array.from(secret));
+
+const period = 86_400; // 1 day, in seconds
+
+const result = await create(
+  buildPriceVestingParams({
+    recipient: "RecipientWalletAddress...",
+    tokenId: "TokenMintAddress...",
+    amount: new BN(36_500_000_000), // 36,500 tokens at 6 decimals
+    start: 0,
+    period,
+    name: "Price-Based Vesting",
+    // endDate: Math.floor(Date.now() / 1000) + 365 * period, // pass either endDate or duration, not both
+    duration: 365 * period,
+    cliffAmount: new BN(0),
+    amountPerPeriod: new BN(100_000_000), // 100 tokens at 6 decimals per day
+    cancelableBySender: true,
+    canTopup: false,
+    automaticWithdrawal: false,
+    withdrawalFrequency: 0,
+    transferableBySender: false,
+    transferableByRecipient: false,
+    targetDuration: 73 * period,
+    maxDuration: 365 * period,
+    oracleType: "pyth",
+    priceOracle: "H6ARHf6YXhGYeQfUzQNGk6rDNnLBQKrenN712K4AQJEG",
+    maxPrice: new BN(5),
+    partner: "PartnerWalletAddress...",
+    tokenProgramId: "TokenProgramAddress...",
+  }),
+  invoker,
+  { ...env, isNative: false },
+);
+
+const built = await buildTransaction(result.instructions, { feePayer: invoker.publicKey }, env);
+await sign(built.transaction, [invoker, ...(result.signers ?? [])]);
+const signature = await execute(built, env);
+
+console.log("Transaction:", signature);
+```
+
+## Why this path
+
+- `SolanaStreamClient.create` sends immediately; the `create()` and `buildTransaction` path keeps instruction inspection, fee payer choice, and multi-signature collection under your control.
+- Calling raw `create()` without `buildPriceVestingParams` means manually reproducing `minPrice: 0`, `maxPrice`, computed `minPercentage`, `maxPercentage: 100`, and the `buildVestingParams` schedule defaults.
+
+## Price
+
+- Limits: `start` must be `0` and `period` at least `30`; the aligned program replaces `start: 0` with the current time and accepts only `cliff: 0`; `buildPriceVestingParams` throws when `period <= 0`, `maxDuration < targetDuration`, or `Math.floor(maxDuration / period) <= 0`.
+- Not covered: live oracle prices, compute costs, RPC confirmation timing, and `tickSize`/`skipInitial` overrides, which cannot be overridden.
+- Change the recommendation for time-based schedules (`createVesting`), a time-based lock (`createLock`), or when you cannot use `start: 0` and `period` at least `30`.
+
+## Technical reference
+
+Signatures and parameter types are in the [API reference](/docs/api/stream).
+
+### How price-based vesting works
 
 Each period, the oracle price is checked against the range `[minPrice, maxPrice]`. The release fraction scales linearly:
 
@@ -20,35 +93,108 @@ Each period, the oracle price is checked against the range `[minPrice, maxPrice]
 - At `currentPrice >= maxPrice`: releases 100% of the base `amountPerPeriod`
 - In between: linear interpolation
 
-`minPercentage` is computed as `(releasesAtMin / releasesAtMax) * 100`. For example, if at min price you want 20% and at max price 100%, set `minPercentage = 20`.
+`buildPriceVestingParams` computes `minPercentage` with `getBN((floor(targetDuration / period) / floor(maxDuration / period)) * 100, ALIGNED_PRECISION_FACTOR_POW)`. For example, if at min price you want 20% and at max price 100%, set `minPercentage = 20`.
 
-## Parameters
+### Composable API
+
+<Callout type="info">
+  Price-based vesting is composable with `start: 0` and `period` at least `30` through `buildPriceVestingParams` and
+  `create` (or the `createPriceVesting` wrapper). Price-based locks are not usable on-chain through `createPriceLock`;
+  use `SolanaStreamClient` for those.
+</Callout>
+
+`createPriceVesting` is exported from `@streamflow/stream/solana/api` and calls
+`create(buildPriceVestingParams(params), invoker, env)`. `env` is the stream `Env` plus optional `isNative`.
+
+`buildPriceVestingParams` turns price-vesting inputs into `ICreateAlignedStreamData`; `createPriceVesting` calls `create(buildPriceVestingParams(params), invoker, env)`. Pass the built data to `create`, as in the example above.
+
+`buildPriceVestingParams` returns `ICreateAlignedStreamData`. It spreads the result of `buildVestingParams(params)` and
+then sets:
+
+- `minPrice` to `0`.
+- `maxPrice` to `params.maxPrice`.
+- `minPercentage` to `computeMinPercentage(params.targetDuration, params.maxDuration, params.period)`.
+- `maxPercentage` to `100`.
+- `oracleType` and `priceOracle` from `params`.
+
+`partner` and `tokenProgramId` pass through `buildVestingParams` when provided. `computeMinPercentage` throws when
+`period <= 0`, when `maxDuration < targetDuration`, or when `Math.floor(maxDuration / period) <= 0`; otherwise it
+returns `getBN((releases / releasesAtMax) * 100, ALIGNED_PRECISION_FACTOR_POW)` with
+`releases = Math.floor(targetDuration / period)` and `releasesAtMax = Math.floor(maxDuration / period)`.
+`ALIGNED_PRECISION_FACTOR_POW` is `9`, so `minPercentage` is a `BN` scaled to 9 decimals.
+
+Aligned program constraints: pass `start: 0`; `buildVestingParams` sets `cliff` to `start`, and the aligned program
+accepts only `cliff: 0` and replaces `start: 0` with the current time, so vesting starts when the transaction lands.
+The aligned program requires `period` of at least `30`. `automaticWithdrawal` and `withdrawalFrequency` are accepted but
+never read by the aligned path, and `tickSize` and `skipInitial` cannot be overridden.
+
+#### `ICreatePriceVestingParams`
+
+| Field                     | Type                  | Required          | Description                                                                                            |
+| ------------------------- | --------------------- | ----------------- | ------------------------------------------------------------------------------------------------------ |
+| `recipient`               | `string`              | yes               | Recipient wallet address                                                                               |
+| `tokenId`                 | `string`              | yes               | Token mint address                                                                                     |
+| `amount`                  | `BN`                  | yes               | Total amount to vest                                                                                   |
+| `start`                   | `number`              | yes               | Must be `0`; the aligned program replaces `0` with the current time                                    |
+| `period`                  | `number`              | yes               | Seconds per release interval; at least `30` for the aligned program                                    |
+| `name`                    | `string`              | yes               | Display name                                                                                           |
+| `endDate`                 | `number`              | yes or `duration` | End Unix timestamp; pass exactly one of `endDate` or `duration`                                        |
+| `duration`                | `number`              | yes or `endDate`  | Total duration; pass exactly one of `endDate` or `duration`                                            |
+| `cliffAmount`             | `BN`                  | -                 | Defaults to `BN(0)`                                                                                    |
+| `amountPerPeriod`         | `BN`                  | -                 | Max release per period at `maxPrice`; computed when omitted                                            |
+| `cancelableBySender`      | `boolean`             | -                 | Defaults `false`                                                                                       |
+| `canTopup`                | `boolean`             | -                 | Defaults `false`                                                                                       |
+| `automaticWithdrawal`     | `boolean`             | -                 | Accepted but never read by the aligned path                                                            |
+| `withdrawalFrequency`     | `number`              | -                 | Accepted but never read by the aligned path                                                            |
+| `transferableBySender`    | `boolean`             | -                 | Defaults `false`                                                                                       |
+| `transferableByRecipient` | `boolean`             | -                 | Defaults `false`                                                                                       |
+| `targetDuration`          | `number`              | yes               | Used with `period` and `maxDuration` to compute `minPercentage`                                        |
+| `maxDuration`             | `number`              | yes               | Must be greater than or equal to `targetDuration`                                                      |
+| `oracleType`              | `OracleTypeName`      | yes               | `"none" \| "pyth" \| "switchboard" \| "test"`                                                          |
+| `priceOracle`             | `string \| PublicKey` | yes               | Oracle feed account address                                                                            |
+| `maxPrice`                | `BN`                  | yes               | Maximum price threshold; `buildPriceVestingParams` sets `minPrice` to `0` and `maxPercentage` to `100` |
+| `partner`                 | `string`              | -                 | Partner wallet address for the fee share; defaults to the sender                                       |
+| `tokenProgramId`          | `string \| PublicKey` | -                 | For Token-2022 mints                                                                                   |
+
+<Callout type="warn">
+  The JSDoc on `createPriceVesting` states: "buildVestingParams sets cliff to start, and the aligned program accepts
+  only cliff 0 and replaces start 0 with the current time, so pass start 0. automaticWithdrawal and withdrawalFrequency
+  are accepted but never read by the aligned path, and tickSize and skipInitial cannot be overridden."
+  ([create-price-vesting.ts:72-77](https://github.com/streamflow-finance/js-sdk/blob/master/packages/stream/solana/api/create-price-vesting.ts#L72-L77)).
+  `buildVestingParams` sets `cliff: params.start`
+  ([create-vesting.ts:79](https://github.com/streamflow-finance/js-sdk/blob/master/packages/stream/solana/api/create-vesting.ts#L79)),
+  so `start` must be `0`. The aligned program also requires `period` at least `30` and rejects shorter periods with
+  `PeriodTooShort`
+  ([create-price-lock.ts:45-50](https://github.com/streamflow-finance/js-sdk/blob/master/packages/stream/solana/api/create-price-lock.ts#L45-L50)).
+  `buildPriceVestingParams` throws when `period` is not greater than `0`, when `maxDuration` is below `targetDuration`,
+  or when the period gives no release at `maxDuration`.
+</Callout>
+
+### SolanaStreamClient parameters
 
 | Parameter                 | Type                                | Required | Description                                                                                |
 | ------------------------- | ----------------------------------- | -------- | ------------------------------------------------------------------------------------------ |
-| `recipient`               | `string`                            | ✓        | Recipient wallet address                                                                   |
-| `tokenId`                 | `string`                            | ✓        | Token mint address                                                                         |
-| `amount`                  | `BN`                                | ✓        | Total amount to vest                                                                       |
-| `start`                   | `number`                            | ✓        | Unix timestamp when vesting begins                                                         |
-| `period`                  | `number`                            | ✓        | Seconds per release interval                                                               |
-| `amountPerPeriod`         | `BN`                                | ✓        | Max release per period (at `maxPrice`)                                                     |
-| `minPrice`                | `number`                            | ✓        | Price at which `minPercentage` is released                                                 |
-| `maxPrice`                | `number`                            | ✓        | Price at which 100% of `amountPerPeriod` is released                                       |
-| `minPercentage`           | `number`                            | ✓        | Percentage released at `minPrice` (0-100)                                                  |
-| `maxPercentage`           | `number`                            | ✓        | Percentage released at `maxPrice` (usually `100`)                                          |
-| `name`                    | `string`                            | ✓        | Display name                                                                               |
-| `cliff`                   | `number`                            | ✓        | Cliff timestamp - usually `start`                                                          |
-| `cliffAmount`             | `BN`                                | ✓        | `BN(0)` - price-based streams don't support a cliff                                        |
-| `cancelableBySender`      | `boolean`                           | ✓        | Whether the sender can cancel                                                              |
-| `cancelableByRecipient`   | `boolean`                           | ✓        | Whether the recipient can cancel                                                           |
-| `transferableBySender`    | `boolean`                           | ✓        | Whether the sender can transfer                                                            |
-| `transferableByRecipient` | `boolean`                           | ✓        | Whether the recipient can transfer                                                         |
-| `canTopup`                | `boolean`                           | ✓        | Whether the stream can be topped up                                                        |
+| `recipient`               | `string`                            | yes      | Recipient wallet address                                                                   |
+| `tokenId`                 | `string`                            | yes      | Token mint address                                                                         |
+| `amount`                  | `BN`                                | yes      | Total amount to vest                                                                       |
+| `start`                   | `number`                            | yes      | Unix timestamp when vesting begins                                                         |
+| `period`                  | `number`                            | yes      | Seconds per release interval                                                               |
+| `amountPerPeriod`         | `BN`                                | yes      | Max release per period (at `maxPrice`)                                                     |
+| `minPrice`                | `number`                            | yes      | Price at which `minPercentage` is released                                                 |
+| `maxPrice`                | `number`                            | yes      | Price at which 100% of `amountPerPeriod` is released                                       |
+| `minPercentage`           | `number`                            | yes      | Percentage released at `minPrice` (0-100)                                                  |
+| `maxPercentage`           | `number`                            | yes      | Percentage released at `maxPrice` (usually `100`)                                          |
+| `name`                    | `string`                            | yes      | Display name                                                                               |
+| `cliff`                   | `number`                            | yes      | Cliff timestamp - usually `start`                                                          |
+| `cliffAmount`             | `BN`                                | yes      | `BN(0)` - price-based streams don't support a cliff                                        |
+| `cancelableBySender`      | `boolean`                           | yes      | Whether the sender can cancel                                                              |
+| `cancelableByRecipient`   | `boolean`                           | yes      | Whether the recipient can cancel                                                           |
+| `transferableBySender`    | `boolean`                           | yes      | Whether the sender can transfer                                                            |
+| `transferableByRecipient` | `boolean`                           | yes      | Whether the recipient can transfer                                                         |
+| `canTopup`                | `boolean`                           | yes      | Whether the stream can be topped up                                                        |
 | `oracleType`              | `"pyth" \| "switchboard" \| "test"` | -        | Oracle program - `"test"` for Streamflow oracles; omit (or `"none"`) for no price tracking |
 | `priceOracle`             | `string`                            | -        | Oracle feed account - required unless `oracleType` is omitted or `"none"`                  |
-| `partner`                 | `string`                            | -        | Partner address for custom fee rates                                                       |
-
-## Code example
+| `partner`                 | `string`                            | -        | Partner wallet address for the fee share; defaults to the sender                           |
 
 ```ts title="create-price-vesting.ts"
 import { SolanaStreamClient, ICluster } from "@streamflow/stream";
@@ -115,13 +261,15 @@ console.log("Stream ID:", metadataId);
 console.log("Transaction:", txId);
 ```
 
+### Oracle feed account
+
 <Callout type="warn">
   `priceOracle` must be the feed account for your specific token pair, not the oracle program ID. Find Pyth feed
   addresses at [pyth.network/price-feeds](https://pyth.network/price-feeds) and Switchboard feeds at
   [app.switchboard.xyz](https://app.switchboard.xyz).
 </Callout>
 
-## Querying the stream
+### Querying the stream
 
 ```ts
 import { isAligned } from "@streamflow/stream";

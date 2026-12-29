@@ -6,14 +6,126 @@ description: 3-phase transaction model - get instructions, build, sign, and exec
 import { Step, Steps } from "fumadocs-ui/components/steps";
 import { TypeTable } from "fumadocs-ui/components/type-table";
 
+The composable API builds Streamflow transactions in three phases: get instructions from a creation or lifecycle function, build an unsigned transaction, then sign and execute it. Use it when you need a custom fee payer, custom compute budget, multi-sig, or batch execution; watch that `createPriceLock` builds data the aligned program rejects and `createPriceVesting` requires `start: 0` with `period` at least `30`.
+
+## Choose the right function
+
+| Need                                     | Function             | Notes                                                                                                                                                 |
+| ---------------------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One time-based lock for one recipient    | `createLock`         | Uses `buildLockParams`; returns `CreateInstructionResult`.                                                                                            |
+| One vesting schedule for one recipient   | `createVesting`      | Without `initialAllocation`, returns `CreateInstructionResult`; with `initialAllocation`, returns `BatchInstructionResult` with two creation batches. |
+| Time-based locks for several recipients  | `createLockBatch`    | Each recipient has `amount` and `name`; returns `BatchInstructionResult`.                                                                             |
+| Vesting schedules for several recipients | `createVestingBatch` | No `initialAllocation`; `amountPerPeriod` is computed independently per recipient; returns `BatchInstructionResult`.                                  |
+| Raw stream params, linear or aligned     | `create`             | Accepts `ICreateStreamData` (`ICreateLinearStreamData \| ICreateAlignedStreamData`) without intent defaults; returns `CreateInstructionResult`.       |
+
+## Build, sign, and execute a stream
+
+1. Call a creation function from `@streamflow/stream/solana/api`, such as `createLock`, with `params`, `invoker`, and `env`. It returns `{ instructions, signers, metadataPubKey }` and sends nothing.
+2. Pass `result.instructions` to `buildTransaction(result.instructions, { feePayer: invoker.publicKey }, env)` to prepend compute budget instructions and attach a fresh blockhash. It returns an unsigned `VersionedTransaction` with its blockhash and context.
+3. Sign with `sign(built.transaction, [invoker, ...(result.signers ?? [])])`, then send with `execute(built, env)`.
+
+```ts
+import { Connection, Keypair } from "@solana/web3.js";
+import BN from "bn.js";
+
+import { ICluster, pk } from "@streamflow/common";
+import { buildTransaction, createLock, execute, sign } from "@streamflow/stream/solana/api";
+
+const connection = new Connection("https://api.devnet.solana.com", "confirmed");
+const env = {
+  connection,
+  cluster: ICluster.Devnet,
+  programId: pk("HqDGZjaVRXJ9MGRQEw7qDc2rAr6iH1n1kAQdCZaCMfMZ"),
+};
+const invoker = Keypair.generate();
+
+const result = await createLock(
+  {
+    recipient: invoker.publicKey.toBase58(),
+    tokenId: "TokenMintAddress...",
+    // amounts are in the mint's base units (divide by 10^decimals for the token amount)
+    amount: new BN(2),
+    unlockDate: Math.floor(Date.now() / 1000) + 86_400, // 1 day from now
+    name: "Team Lock",
+  },
+  invoker,
+  { ...env, isNative: false },
+);
+
+const built = await buildTransaction(result.instructions, { feePayer: invoker.publicKey }, env);
+await sign(built.transaction, [invoker, ...(result.signers ?? [])]);
+const signature = await execute(built, env);
+
+console.log("Stream ID:", result.metadataPubKey!.toBase58());
+console.log("Transaction:", signature);
+```
+
+## Why this path
+
+- Calling `SolanaStreamClient.create` sends the transaction in the same call, so you cannot inspect the instructions, choose a separate fee payer, or collect multiple signatures before sending.
+- Using raw `create()` without the wrappers drops the intent defaults and checks in `buildLockParams`, `buildVestingParams`, and their batch builders, so every schedule and flag field must be set by hand.
+
+## Price
+
+- Limits: `createPriceLock` is exported but the aligned program rejects its built params with `CliffNotSupported` and `PeriodTooShort`; `createPriceVesting` requires `start: 0` and `period` at least `30`.
+- Not covered: live-network fees, compute usage, and RPC confirmation timing.
+- Change the recommendation when you need one-call execution without inspection or batching, or an aligned price lock: use `SolanaStreamClient` or `create()` with `ICreateAlignedStreamData`.
+
+## Technical reference
+
 The composable API is a set of TypeScript functions that wrap `SolanaStreamClient` with intent-specific defaults and a clean 3-phase transaction model.
+
+### 3-phase transaction model
+
+<Steps>
+<Step>
+
+#### Phase 1 - Get instructions
+
+Call a creation or lifecycle function. It returns an `InstructionResult` with the raw `TransactionInstruction[]`. Nothing is sent on-chain yet.
+
+```ts
+const result = await createLock(params, invoker, env);
+// result: { instructions, signers?, metadataPubKey? }
+```
+
+</Step>
+<Step>
+
+#### Phase 2 - Build transaction
+
+Assemble a versioned transaction with a fresh blockhash and compute budget instructions.
+
+```ts
+const built = await buildTransaction(result.instructions, { feePayer: invoker.publicKey, computeLimit: 200_000 }, env); // 200,000 compute units
+// built: { transaction, blockhashWithExpiryBlockHeight, context }
+```
+
+</Step>
+<Step>
+
+#### Phase 3 - Sign and execute
+
+Sign the transaction, then submit it to the network.
+
+```ts
+await sign(built.transaction, [invoker, ...(result.signers ?? [])]);
+const signature = await execute(built, env);
+```
+
+</Step>
+</Steps>
+
+### Package imports
 
 ```ts
 import {
   createLock,
   createLockBatch,
+  createPriceLock,
   createVesting,
   createVestingBatch,
+  createPriceVesting,
   withdraw,
   topup,
   transfer,
@@ -27,56 +139,7 @@ import {
 } from "@streamflow/stream/solana/api";
 ```
 
-## The 3-Phase Transaction Model
-
-<Steps>
-<Step>
-
-### Phase 1 - Get instructions
-
-Call a creation or lifecycle function. It returns an `InstructionResult` with the raw `TransactionInstruction[]`. Nothing is sent on-chain yet.
-
-```ts
-const result = await createLock(params, invoker, env);
-// result: { instructions, signers?, metadataPubKey? }
-```
-
-</Step>
-<Step>
-
-### Phase 2 - Build transaction
-
-Assemble a versioned transaction with a fresh blockhash and compute budget instructions.
-
-```ts
-const built = await buildTransaction(result.instructions, { feePayer: invoker.publicKey, computeLimit: 200_000 }, env);
-// built: { transaction, blockhashWithExpiryBlockHeight, context }
-```
-
-</Step>
-<Step>
-
-### Phase 3 - Sign and execute
-
-Sign the transaction, then submit it to the network.
-
-```ts
-await sign(built.transaction, [invoker, ...(result.signers ?? [])]);
-const signature = await execute(built, env);
-```
-
-</Step>
-</Steps>
-
-## Why composable?
-
-- **Custom fee payer** - pass any wallet as `feePayer` in `buildTransaction`
-- **Custom compute budget** - tune `computeLimit` and `computePrice`
-- **Multi-sig** - collect signatures from multiple parties before executing
-- **Inspect first** - examine instructions before committing to an on-chain action
-- **Batch execution** - build multiple transactions, then send with `executeBatch()` or `executeBatchSequential()`
-
-## Quick reference
+### Quick reference
 
 The **Type** column shows each function's return type. All functions are async and return a Promise of the listed type.
 
@@ -90,6 +153,10 @@ The **Type** column shows each function's return type. All functions are async a
       description: "Create locks for multiple recipients in one flow.",
       type: "BatchInstructionResult",
     },
+    createPriceLock: {
+      description: "Exported; its built params are rejected by the aligned program, see the price-based page.",
+      type: "CreateInstructionResult",
+    },
     createVesting: {
       description: "Create a vesting stream. Returns BatchInstructionResult when initialAllocation is provided.",
       type: "CreateInstructionResult | BatchInstructionResult",
@@ -97,6 +164,11 @@ The **Type** column shows each function's return type. All functions are async a
     createVestingBatch: {
       description: "Create vesting streams for multiple recipients.",
       type: "BatchInstructionResult",
+    },
+    createPriceVesting: {
+      description:
+        "Create a price-based vesting stream. start must be 0; the aligned program replaces it with the current time.",
+      type: "CreateInstructionResult",
     },
     withdraw: {
       description: "Withdraw all or a specified amount of vested tokens.",
@@ -121,3 +193,71 @@ The **Type** column shows each function's return type. All functions are async a
     },
   }}
 />
+
+`createPriceVesting` is composable with `start: 0` and `period` at least `30`. `createPriceLock` is exported, but its
+built params are rejected by the aligned program. See
+[Price-Based Locks](/docs/core-concepts/streams/locks/price-based) for the working price-lock path and
+[Price-Based Vesting](/docs/core-concepts/streams/vesting/price-based) for the composable price-vesting params.
+
+### What the 3-phase flow enables
+
+- **Custom fee payer** - pass any wallet as `feePayer` in `buildTransaction`
+- **Custom compute budget** - tune `computeLimit` and `computePrice`
+- **Multi-sig** - collect signatures from multiple parties before executing
+- **Inspect first** - examine instructions before committing to an on-chain action
+- **Batch execution** - build multiple transactions, then send with `executeBatch()` or `executeBatchSequential()`
+
+### Lock vs vesting defaults
+
+`createLock` and `createVesting` build `ICreateLinearStreamData` through `buildLockParams` and `buildVestingParams`:
+
+| Field                     | `buildLockParams`                         | `buildVestingParams`                                                             |
+| ------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------- |
+| `start`                   | `unlockDate`                              | `params.start`                                                                   |
+| `cliff`                   | `unlockDate`                              | `params.start`                                                                   |
+| `period`                  | `1`                                       | `params.period`                                                                  |
+| `cliffAmount`             | `params.amount`                           | `params.cliffAmount ?? new BN(0)`                                                |
+| `amountPerPeriod`         | `new BN(1)`                               | `params.amountPerPeriod ?? computeAmountPerPeriod(...)`                          |
+| `canTopup`                | `false`                                   | `params.canTopup ?? false`                                                       |
+| `cancelableBySender`      | `false`                                   | `params.cancelableBySender ?? false`                                             |
+| `cancelableByRecipient`   | `false`                                   | `false`                                                                          |
+| `transferableBySender`    | `false`                                   | `params.transferableBySender ?? false`                                           |
+| `transferableByRecipient` | `params.transferableByRecipient ?? false` | `params.transferableByRecipient ?? false`                                        |
+| `automaticWithdrawal`     | `false`                                   | `params.automaticWithdrawal ?? false`                                            |
+| `withdrawalFrequency`     | `0`                                       | `params.withdrawalFrequency ?? (params.automaticWithdrawal ? params.period : 0)` |
+
+The lock builder hardcodes the lock defaults: `period: 1`, `cliff` and `start` equal to `unlockDate`, `cliffAmount`
+equal to `amount`, `amountPerPeriod: new BN(1)`, all cancel, topup, and automatic withdrawal flags `false`, and
+`withdrawalFrequency: 0`. The vesting builder sets `cliff` equal to `start`, forces `cancelableByRecipient` to `false`,
+and defaults the other flags to `false`; the caller controls `cancelableBySender`, `canTopup`, `transferableBySender`,
+`transferableByRecipient`, `automaticWithdrawal`, and `withdrawalFrequency`.
+
+### Stream classification
+
+The client derives a stream's `type` with `buildStreamType(streamData)`. `StreamType` is `All = "all"`,
+`Vesting = "vesting"`, and `Lock = "lock"`.
+
+- `isCliffCloseToDepositedAmount(streamData)` returns `cliffAmount >= depositedAmount - 1`.
+- `isDynamicLock(minPrice, maxPrice, minPercentage, maxPercentage)` returns `true` when `minPrice > 0`, `maxPrice` is
+  truthy, `maxPrice - minPrice <= 1`, `minPercentage === 0`, and `maxPercentage === 100`.
+- `isVesting(streamData)` returns `!isCliffCloseToDepositedAmount(streamData) && !isDynamicLock(...)`. It does not
+  inspect the stream flags.
+- `isTokenLock(streamData)` runs these checks in order:
+  1. Returns `false` if any of `canTopup`, `automaticWithdrawal`, `cancelableBySender`, `cancelableByRecipient`, or
+     `transferableBySender` is `true`. `transferableByRecipient` is not checked.
+  2. Returns `true` when `isDynamicLock(...)` is `true`.
+  3. When `isCliffCloseToDepositedAmount(streamData)` is `true`, returns `end - cliff <= 1` if both `cliff` and `end`
+     are defined, and returns `true` otherwise.
+  4. Returns `false` otherwise.
+- `buildStreamType(streamData)` returns `StreamType.Lock` when `isTokenLock(streamData)` is `true`, and
+  `StreamType.Vesting` otherwise. It does not call `isVesting`.
+
+Gotcha: a stream with `cliffAmount >= depositedAmount - 1` (within 1 of the deposited amount) makes `isVesting()`
+return `false`. If all five flags above are `false` and both `cliff` and `end` are defined with `end - cliff > 1`,
+`isTokenLock()` also returns `false`, so neither helper classifies it as a vesting stream or a lock. If a disqualifying
+flag is `true`, `isTokenLock()` is `false` as well while `isVesting()` remains `false` because of the cliff amount.
+`buildStreamType()` still returns `StreamType.Vesting` whenever `isTokenLock()` is `false`, including these cases.
+
+For create-fee selection, `isStrictTokenLockCreate(streamData)` reports whether the program charges the token-lock fee
+instead of the stream fee on a linear create. Its comment says it mirrors the program's `is_strict_token_lock`, where a
+`start` of `0` sets both `start` and `cliff` to the current time, while `isTokenLock()` classifies a decoded stream.

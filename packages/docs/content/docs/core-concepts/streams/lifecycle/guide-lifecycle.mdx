@@ -42,16 +42,17 @@ const env = { connection, cluster: ICluster.Devnet, programId: pk("HqDGZjaVRXJ9M
 const secret = JSON.parse(fs.readFileSync(process.env.KEYPAIR_PATH!, "utf-8"));
 const invoker = Keypair.fromSecretKey(Uint8Array.from(secret));
 
-const start = Math.floor(Date.now() / 1000) + 10;
+const start = Math.floor(Date.now() / 1000) + 10; // 10 seconds from now
 
 const created = await createVesting(
   {
     recipient: invoker.publicKey.toBase58(), // self, so same keypair can withdraw
     tokenId: "TokenMintAddress...",
+    // amounts are in the mint's base units (divide by 10^decimals for the token amount)
     amount: new BN(3_600_000_000),
     start,
     period: 1, // 1-second periods for quick testing
-    duration: 3600,
+    duration: 3600, // 1 hour, in seconds
     cliffAmount: new BN(1_000_000), // small upfront amount
     name: "Lifecycle Test",
     cancelableBySender: true,
@@ -94,7 +95,7 @@ async function runOp(result: { instructions: TransactionInstruction[] }, invoker
 
 ```ts
 // Wait for some tokens to vest
-await new Promise((r) => setTimeout(r, 15_000));
+await new Promise((r) => setTimeout(r, 15_000)); // 15 seconds, in milliseconds
 
 const sig = await runOp(await withdraw({ id: streamId }, invoker, env), invoker);
 console.log("Withdraw:", sig);
@@ -107,6 +108,7 @@ console.log("Withdraw:", sig);
 
 ```ts
 const sig = await runOp(
+  // amounts are in the mint's base units (divide by 10^decimals for the token amount)
   await topup({ id: streamId, amount: new BN(100_000_000) }, invoker, { ...env, isNative: false }),
   invoker,
 );
@@ -170,16 +172,17 @@ const client = new SolanaStreamClient({
 const secret = JSON.parse(fs.readFileSync(process.env.KEYPAIR_PATH!, "utf-8"));
 const invoker = Keypair.fromSecretKey(Uint8Array.from(secret));
 
-const start = Math.floor(Date.now() / 1000) + 10;
+const start = Math.floor(Date.now() / 1000) + 10; // 10 seconds from now
 
 const { txId, metadataId: streamId } = await client.create(
   buildVestingParams({
     recipient: invoker.publicKey.toBase58(),
     tokenId: "TokenMintAddress...",
+    // amounts are in the mint's base units (divide by 10^decimals for the token amount)
     amount: new BN(3_600_000_000),
     start,
-    period: 1,
-    duration: 3600,
+    period: 1, // 1 second per period
+    duration: 3600, // 1 hour, in seconds
     cliffAmount: new BN(1_000_000),
     name: "Lifecycle Test",
     cancelableBySender: true,
@@ -198,7 +201,7 @@ console.log("Created stream:", streamId, "Tx:", txId);
 ### Withdraw
 
 ```ts
-await new Promise((r) => setTimeout(r, 15_000));
+await new Promise((r) => setTimeout(r, 15_000)); // 15 seconds, in milliseconds
 
 const { txId } = await client.withdraw({ id: streamId }, { invoker });
 console.log("Withdraw:", txId);
@@ -210,6 +213,7 @@ console.log("Withdraw:", txId);
 ### Topup
 
 ```ts
+// amounts are in the mint's base units (divide by 10^decimals for the token amount)
 const { txId } = await client.topup({ id: streamId, amount: new BN(100_000_000) }, { invoker, isNative: false });
 console.log("Topup:", txId);
 ```

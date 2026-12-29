@@ -106,7 +106,7 @@ const built = await buildTransaction(
   result.instructions,
   {
     feePayer: invoker.publicKey,
-    computeLimit: 200_000,
+    computeLimit: 200_000, // 200,000 compute units
     computePrice: 1_000, // 1000 microlamports priority fee
   },
   env,

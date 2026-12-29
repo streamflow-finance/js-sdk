@@ -5,19 +5,80 @@ description: ICreateVestingParams, duration resolution, amountPerPeriod formula,
 
 import { Callout } from "fumadocs-ui/components/callout";
 
-## `createVesting`
+`createVesting` creates a vesting stream with a period-based release schedule, optionally with an `initialAllocation` that adds a second upfront-release stream; `createVestingBatch` creates vesting streams for several recipients. Use it for gradual release with optional cliff and flags, and watch that exactly one of `duration` or `endDate` is required and a large cliff can reclassify the stream as a lock.
+
+## Create a vesting stream
+
+1. Import `createVesting`, `buildTransaction`, `sign`, and `execute` from `@streamflow/stream/solana/api`, and `ICluster` plus `pk` from `@streamflow/common`.
+2. Call `createVesting(params, invoker, env)` with `recipient`, `tokenId`, `amount`, `start`, `period`, `name`, and exactly one of `duration` or `endDate`. Omit `amountPerPeriod` to compute it, and add `initialAllocation` only when you want the two-stream `BatchInstructionResult`.
+3. Build with `buildTransaction(result.instructions, { feePayer: invoker.publicKey }, env)`, sign with `[invoker, ...(result.signers ?? [])]`, then call `execute(built, env)`.
+
+```ts
+import { Connection, Keypair } from "@solana/web3.js";
+import BN from "bn.js";
+
+import { ICluster, pk } from "@streamflow/common";
+import { buildTransaction, createVesting, execute, sign } from "@streamflow/stream/solana/api";
+
+const connection = new Connection("https://api.devnet.solana.com", "confirmed");
+const env = {
+  connection,
+  cluster: ICluster.Devnet,
+  programId: pk("HqDGZjaVRXJ9MGRQEw7qDc2rAr6iH1n1kAQdCZaCMfMZ"),
+};
+const invoker = Keypair.generate();
+const start = Math.floor(Date.now() / 1000) + 10; // 10 seconds from now
+
+const result = await createVesting(
+  {
+    recipient: invoker.publicKey.toBase58(),
+    tokenId: "TokenMintAddress...",
+    // amounts are in the mint's base units (divide by 10^decimals for the token amount)
+    amount: new BN(3_600_000_000),
+    start,
+    period: 86_400, // 1 day, in seconds
+    duration: 365 * 86_400,
+    name: "Employee Vesting",
+    cancelableBySender: true,
+  },
+  invoker,
+  { ...env, isNative: false },
+);
+
+const built = await buildTransaction(result.instructions, { feePayer: invoker.publicKey }, env);
+await sign(built.transaction, [invoker, ...(result.signers ?? [])]);
+const signature = await execute(built, env);
+
+console.log("Stream ID:", result.metadataPubKey!.toBase58());
+console.log("Transaction:", signature);
+```
+
+## Why this path
+
+- Calling `SolanaStreamClient.create(buildVestingParams(...))` sends the transaction in the same call, so you cannot inspect instructions, choose a separate fee payer, or collect multiple signatures before sending.
+- Using raw `create()` does not resolve duration, compute `amountPerPeriod`, or default the vesting flags; `buildVestingParams` provides those defaults and throws on invalid duration or cliff combinations.
+
+## Price
+
+- Limits: pass exactly one of `duration` or `endDate`; `duration` must be positive; when `amountPerPeriod` is omitted, `duration` must be at least `period` and `cliffAmount` less than `amount`; `initialAllocation.amount` must be greater than 1.
+- Not covered: live-network fees, compute usage, and RPC confirmation timing.
+- Change the recommendation for price-scaled release (`createPriceVesting`, requiring `start: 0` and `period` at least `30`), several recipients (`createVestingBatch`), or a single-date lock (`createLock`).
+
+## Technical reference
+
+### `createVesting` signature
 
 The return type is overloaded based on whether `initialAllocation` is provided:
 
 ```ts
-// Without initialAllocation → CreateInstructionResult
+// Without initialAllocation returns CreateInstructionResult
 function createVesting(
   params: ICreateVestingParams & { initialAllocation?: undefined },
   invoker: Invoker,
   env: Env & NativeOptions,
 ): Promise<CreateInstructionResult>;
 
-// With initialAllocation → BatchInstructionResult (2 streams)
+// With initialAllocation returns BatchInstructionResult (2 streams)
 function createVesting(
   params: ICreateVestingParams & { initialAllocation: { amount: BN } },
   invoker: Invoker,
@@ -25,31 +86,31 @@ function createVesting(
 ): Promise<BatchInstructionResult>;
 ```
 
-### `ICreateVestingParams`
+#### `ICreateVestingParams`
 
-| Field                     | Type                  | Required        | Description                                  |
-| ------------------------- | --------------------- | --------------- | -------------------------------------------- |
-| `recipient`               | `string`              | ✓               | Recipient wallet                             |
-| `tokenId`                 | `string`              | ✓               | Token mint                                   |
-| `amount`                  | `BN`                  | ✓               | Total amount to vest                         |
-| `start`                   | `number`              | ✓               | Unix timestamp when vesting begins           |
-| `period`                  | `number`              | ✓               | Seconds per release interval                 |
-| `name`                    | `string`              | ✓               | Display name                                 |
-| `duration`                | `number`              | ✓ or `endDate`  | Total duration in seconds                    |
-| `endDate`                 | `number`              | ✓ or `duration` | End Unix timestamp                           |
-| `cliffAmount`             | `BN`                  | -               | Defaults `BN(0)`                             |
-| `amountPerPeriod`         | `BN`                  | -               | Auto-computed if omitted                     |
-| `cancelableBySender`      | `boolean`             | -               | Defaults `false`                             |
-| `canTopup`                | `boolean`             | -               | Defaults `false`                             |
-| `automaticWithdrawal`     | `boolean`             | -               | Defaults `false`                             |
-| `withdrawalFrequency`     | `number`              | -               | Defaults to `period` when auto-withdrawal on |
-| `transferableBySender`    | `boolean`             | -               | Defaults `false`                             |
-| `transferableByRecipient` | `boolean`             | -               | Defaults `false`                             |
-| `initialAllocation`       | `{ amount: BN }`      | -               | `amount` must be `> 1`; changes return type  |
-| `partner`                 | `string`              | -               | Custom fee oracle                            |
-| `tokenProgramId`          | `string \| PublicKey` | -               | For Token-2022                               |
+| Field                     | Type                  | Required          | Description                                                      |
+| ------------------------- | --------------------- | ----------------- | ---------------------------------------------------------------- |
+| `recipient`               | `string`              | yes               | Recipient wallet                                                 |
+| `tokenId`                 | `string`              | yes               | Token mint                                                       |
+| `amount`                  | `BN`                  | yes               | Total amount to vest                                             |
+| `start`                   | `number`              | yes               | Unix timestamp when vesting begins                               |
+| `period`                  | `number`              | yes               | Seconds per release interval                                     |
+| `name`                    | `string`              | yes               | Display name                                                     |
+| `duration`                | `number`              | yes or `endDate`  | Total duration in seconds                                        |
+| `endDate`                 | `number`              | yes or `duration` | End Unix timestamp                                               |
+| `cliffAmount`             | `BN`                  | -                 | Defaults `BN(0)`                                                 |
+| `amountPerPeriod`         | `BN`                  | -                 | Auto-computed if omitted                                         |
+| `cancelableBySender`      | `boolean`             | -                 | Defaults `false`                                                 |
+| `canTopup`                | `boolean`             | -                 | Defaults `false`                                                 |
+| `automaticWithdrawal`     | `boolean`             | -                 | Defaults `false`                                                 |
+| `withdrawalFrequency`     | `number`              | -                 | Defaults to `period` when auto-withdrawal on                     |
+| `transferableBySender`    | `boolean`             | -                 | Defaults `false`                                                 |
+| `transferableByRecipient` | `boolean`             | -                 | Defaults `false`                                                 |
+| `initialAllocation`       | `{ amount: BN }`      | -                 | `amount` must be `> 1`; changes return type                      |
+| `partner`                 | `string`              | -                 | Partner wallet address for the fee share; defaults to the sender |
+| `tokenProgramId`          | `string \| PublicKey` | -                 | For Token-2022                                                   |
 
-### Duration resolution
+#### Duration resolution
 
 Exactly ONE of `duration` or `endDate` must be provided. `resolveDuration()` throws if both or neither are given:
 
@@ -58,7 +119,7 @@ duration = endDate - start   (if endDate provided)
 duration = duration           (if duration provided)
 ```
 
-### `amountPerPeriod` auto-compute (divCeil)
+#### `amountPerPeriod` auto-compute (divCeil)
 
 If `amountPerPeriod` is omitted, `computeAmountPerPeriod()` computes it via ceiling division:
 
@@ -74,7 +135,14 @@ result     = ceil(remaining / periods)  // = (remaining + periods - 1) / periods
   See [Stream Classification](/docs/core-concepts/streams#stream-classification) for the full criteria.
 </Callout>
 
-### `initialAllocation` pattern
+These defaults matter for classification: `buildVestingParams` sets `cliff` to `start` and leaves
+`cancelableByRecipient` `false`. `isTokenLock()` returns `false` when any of `canTopup`, `automaticWithdrawal`,
+`cancelableBySender`, `cancelableByRecipient`, or `transferableBySender` is `true`; with all of them `false`, a stream
+with `cliffAmount >= depositedAmount - 1` and `end - cliff <= 1` classifies as a lock. See
+[Stream classification](/docs/core-concepts/streams/composable-apis#stream-classification) for the exact `isTokenLock()`,
+`isVesting()`, and `buildStreamType()` rules.
+
+#### `initialAllocation` pattern
 
 When `initialAllocation` is provided, `createVesting` calls `buildCreateTransactionInstructions` twice (in parallel), then combines them into one `BatchInstructionResult`:
 
@@ -82,7 +150,7 @@ When `initialAllocation` is provided, `createVesting` calls `buildCreateTransact
 - `creationBatches[0]` - main vesting stream
 - `creationBatches[1]` - allocation stream (lock-like, `amountPerPeriod=BN(2)`, avoids lock classification)
 
-## `createVestingBatch`
+### `createVestingBatch` signature
 
 ```ts
 async function createVestingBatch(
@@ -101,7 +169,7 @@ Per-recipient fields: `recipient`, `amount`, `name`, `cliffAmount?`, `amountPerP
   single recipient with upfront allocation.
 </Callout>
 
-## Builder variants
+### Builder variants
 
 ```ts
 import {

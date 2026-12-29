@@ -3,43 +3,15 @@ title: Time-Based Vesting
 description: Linear token release on a period schedule with optional cliff and auto-withdrawal.
 ---
 
-import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 import { Callout } from "fumadocs-ui/components/callout";
 
-Time-based vesting releases tokens at regular intervals (`period`). Each period, `amountPerPeriod` tokens become claimable by the recipient. If omitted, `amountPerPeriod` is computed as `ceil((amount - cliffAmount) / (duration / period))`.
+Time-based vesting releases tokens at regular intervals (`period`); each period, `amountPerPeriod` tokens become claimable by the recipient. Use `createVesting` or `SolanaStreamClient` for clock-driven release, and watch that exactly one of `duration` or `endDate` is required and a large cliff can reclassify the stream as a lock.
 
-## Parameters
+## Create a time-based vesting stream
 
-| Parameter                 | Type                  | Required        | Description                                                            |
-| ------------------------- | --------------------- | --------------- | ---------------------------------------------------------------------- |
-| `recipient`               | `string`              | ✓               | Recipient wallet address                                               |
-| `tokenId`                 | `string`              | ✓               | Token mint address                                                     |
-| `amount`                  | `BN`                  | ✓               | Total amount to vest in smallest units                                 |
-| `start`                   | `number`              | ✓               | Unix timestamp when vesting begins                                     |
-| `period`                  | `number`              | ✓               | Seconds per release interval (e.g. `86400` = daily)                    |
-| `name`                    | `string`              | ✓               | Display name                                                           |
-| `duration`                | `number`              | ✓ or `endDate`  | Total seconds of vesting                                               |
-| `endDate`                 | `number`              | ✓ or `duration` | Unix timestamp when vesting ends                                       |
-| `cliffAmount`             | `BN`                  | -               | Defaults `BN(0)` - amount released immediately at `start`              |
-| `amountPerPeriod`         | `BN`                  | -               | Auto-computed if omitted                                               |
-| `cancelableBySender`      | `boolean`             | -               | Defaults `false`                                                       |
-| `canTopup`                | `boolean`             | -               | Defaults `false`                                                       |
-| `automaticWithdrawal`     | `boolean`             | -               | Defaults `false` - protocol pushes tokens each period automatically    |
-| `withdrawalFrequency`     | `number`              | -               | Defaults to `period` when `automaticWithdrawal: true`                  |
-| `transferableBySender`    | `boolean`             | -               | Defaults `false`                                                       |
-| `transferableByRecipient` | `boolean`             | -               | Defaults `false`                                                       |
-| `partner`                 | `string`              | -               | Partner address for custom fee rates                                   |
-| `tokenProgramId`          | `string \| PublicKey` | -               | For Token-2022 mints                                                   |
-| `initialAllocation`       | `{ amount: BN }`      | -               | Second stream for upfront release (`amount > 1`) - changes return type |
-
-<Callout type="warn">
-  Provide exactly **one** of `duration` or `endDate`. Providing both or neither throws an error.
-</Callout>
-
-## Code example
-
-<Tabs items={["Composable API", "SolanaStreamClient"]}>
-<Tab value="Composable API">
+1. Import `createVesting`, `buildTransaction`, `sign`, and `execute` from `@streamflow/stream/solana/api`, and `ICluster` plus `pk` from `@streamflow/common`.
+2. Call `createVesting(params, invoker, env)` with `recipient`, `tokenId`, `amount`, `start`, `period`, `name`, and exactly one of `duration` or `endDate`; omit `amountPerPeriod` to compute it and pass `initialAllocation` only for the two-stream batch result.
+3. Build with `buildTransaction(result.instructions, { feePayer: invoker.publicKey }, env)`, sign with `[invoker, ...(result.signers ?? [])]`, then call `execute(built, env)`.
 
 ```ts title="create-vesting.ts"
 import { Connection, Keypair } from "@solana/web3.js";
@@ -58,7 +30,7 @@ const env = {
 const secret = JSON.parse(fs.readFileSync(process.env.KEYPAIR_PATH!, "utf-8"));
 const invoker = Keypair.fromSecretKey(Uint8Array.from(secret));
 
-const start = Math.floor(Date.now() / 1000) + 10;
+const start = Math.floor(Date.now() / 1000) + 10; // 10 seconds from now
 
 // Phase 1 - get instructions
 const result = await createVesting(
@@ -90,8 +62,52 @@ console.log("Stream ID:", streamId);
 console.log("Transaction:", signature);
 ```
 
-</Tab>
-<Tab value="SolanaStreamClient">
+## Why this path
+
+- `SolanaStreamClient.create` sends the transaction in one call, so you cannot inspect instructions, choose a fee payer, or collect multiple signatures first.
+- Raw `create()` does not resolve duration, compute `amountPerPeriod`, or default the vesting flags; `buildVestingParams` provides those defaults and throws on invalid duration or cliff combinations.
+
+## Price
+
+- Limits: pass exactly one of `duration` or `endDate`; duration must be positive; when `amountPerPeriod` is omitted, `duration` must be at least `period` and `cliffAmount` less than `amount`; `initialAllocation.amount` must be greater than 1.
+- Not covered: live-network fee rows, rent, and RPC costs.
+- Change the recommendation for several recipients (`createVestingBatch`), price-scaled release (`createPriceVesting`, requiring `start: 0` and `period` at least `30`), upfront allocation, or a single-date lock (`createLock`).
+
+## Technical reference
+
+### `ICreateVestingParams`
+
+| Parameter                 | Type                  | Required          | Description                                                            |
+| ------------------------- | --------------------- | ----------------- | ---------------------------------------------------------------------- |
+| `recipient`               | `string`              | yes               | Recipient wallet address                                               |
+| `tokenId`                 | `string`              | yes               | Token mint address                                                     |
+| `amount`                  | `BN`                  | yes               | Total amount to vest in smallest units                                 |
+| `start`                   | `number`              | yes               | Unix timestamp when vesting begins                                     |
+| `period`                  | `number`              | yes               | Seconds per release interval (e.g. `86400` = daily)                    |
+| `name`                    | `string`              | yes               | Display name                                                           |
+| `duration`                | `number`              | yes or `endDate`  | Total seconds of vesting                                               |
+| `endDate`                 | `number`              | yes or `duration` | Unix timestamp when vesting ends                                       |
+| `cliffAmount`             | `BN`                  | -                 | Defaults `BN(0)` - amount released immediately at `start`              |
+| `amountPerPeriod`         | `BN`                  | -                 | Auto-computed if omitted                                               |
+| `cancelableBySender`      | `boolean`             | -                 | Defaults `false`                                                       |
+| `canTopup`                | `boolean`             | -                 | Defaults `false`                                                       |
+| `automaticWithdrawal`     | `boolean`             | -                 | Defaults `false` - protocol pushes tokens each period automatically    |
+| `withdrawalFrequency`     | `number`              | -                 | Defaults to `period` when `automaticWithdrawal: true`                  |
+| `transferableBySender`    | `boolean`             | -                 | Defaults `false`                                                       |
+| `transferableByRecipient` | `boolean`             | -                 | Defaults `false`                                                       |
+| `partner`                 | `string`              | -                 | Partner wallet address for the fee share; defaults to the sender       |
+| `tokenProgramId`          | `string \| PublicKey` | -                 | For Token-2022 mints                                                   |
+| `initialAllocation`       | `{ amount: BN }`      | -                 | Second stream for upfront release (`amount > 1`) - changes return type |
+
+<Callout type="warn">
+  Provide exactly **one** of `duration` or `endDate`. Providing both or neither throws an error.
+</Callout>
+
+### `amountPerPeriod` auto-compute
+
+If omitted, `amountPerPeriod` is computed as `ceil((amount - cliffAmount) / (duration / period))`.
+
+### Client path with SolanaStreamClient
 
 ```ts title="create-vesting.ts"
 import { SolanaStreamClient, ICluster } from "@streamflow/stream";
@@ -108,7 +124,7 @@ const client = new SolanaStreamClient({
 const secret = JSON.parse(fs.readFileSync(process.env.KEYPAIR_PATH!, "utf-8"));
 const invoker = Keypair.fromSecretKey(Uint8Array.from(secret));
 
-const start = Math.floor(Date.now() / 1000) + 10;
+const start = Math.floor(Date.now() / 1000) + 10; // 10 seconds from now
 
 const { txId, metadataId } = await client.create(
   buildVestingParams({
@@ -135,9 +151,6 @@ console.log("Transaction:", txId);
 
 After creation, fetch stream state with `client.getOne({ id: metadataId })` or list all streams for a wallet with `client.get({ address, direction, type })`.
 
-</Tab>
-</Tabs>
-
-## With initial allocation
+### With initial allocation
 
 Providing `initialAllocation` creates two streams atomically and returns `BatchInstructionResult` instead of `CreateInstructionResult`. See [Guide: Create a Vesting Stream](/docs/core-concepts/streams/vesting/guide-create-vesting) for the full pattern.
