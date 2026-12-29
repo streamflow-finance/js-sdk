@@ -5,17 +5,8 @@ import type BN from "bn.js";
 
 import { type SolanaStakingClient } from "../client.js";
 import { deriveStakeMintPDA } from "../lib/derive-accounts.js";
-import { createClientFromEnv, type Env, type InstructionResult, type Invoker } from "./types.js";
+import { createClientFromEnv, type Env, type InstructionResult, type Invoker, type RewardPoolRef } from "./types.js";
 
-/** Reward pool to create a stake entry for; its keys are `mint` and `nonce`, unlike `claimRewards`. */
-export interface StakeRewardPool {
-  mint: string | PublicKey;
-  nonce: number;
-  tokenProgramId?: string | PublicKey;
-  rewardPoolType?: "fixed" | "dynamic";
-}
-
-/** `rewardPools` items use `mint` and `nonce`; `claimRewards` expects `rewardMint` and `rewardPoolNonce`. */
 export interface IStakeParams {
   stakePool: string | PublicKey;
   stakePoolMint: string | PublicKey;
@@ -23,7 +14,7 @@ export interface IStakeParams {
   duration: BN;
   nonce?: number;
   tokenProgramId?: string | PublicKey;
-  rewardPools?: StakeRewardPool[];
+  rewardPools?: RewardPoolRef[];
 }
 
 async function findNextFreeNonce(

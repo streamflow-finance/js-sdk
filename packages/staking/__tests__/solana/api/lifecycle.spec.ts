@@ -3,6 +3,7 @@ import { type AccountInfo, Keypair, PublicKey, type TransactionInstruction } fro
 import BN from "bn.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { type RewardPoolRef } from "../../../solana/api/index.js";
 import { claimRewards } from "../../../solana/api/claim-rewards.js";
 import { requestUnstake } from "../../../solana/api/request-unstake.js";
 import { stake } from "../../../solana/api/stake.js";
@@ -23,6 +24,16 @@ const MIN_DURATION = 86_400;
 const DEPOSIT_NONCE = 1;
 const FIXED_REWARD_POOL_NONCE = 7;
 const DYNAMIC_REWARD_POOL_NONCE = 2;
+const FIXED_REWARD_POOL: RewardPoolRef = {
+  mint: REWARD_MINT_FIXED,
+  nonce: FIXED_REWARD_POOL_NONCE,
+  tokenProgramId: TOKEN_PROGRAM_ID,
+};
+const DYNAMIC_REWARD_POOL: RewardPoolRef = {
+  mint: REWARD_MINT_DYNAMIC,
+  nonce: DYNAMIC_REWARD_POOL_NONCE,
+  rewardPoolType: "dynamic",
+};
 
 const invoker = Keypair.fromSeed(new Uint8Array(32).fill(7));
 
@@ -231,13 +242,7 @@ describe("lifecycle flow", () => {
           stakePoolMint: STAKE_POOL_MINT,
           amount: new BN(AMOUNT),
           duration: new BN(MIN_DURATION),
-          rewardPools: [
-            {
-              mint: REWARD_MINT_DYNAMIC,
-              nonce: DYNAMIC_REWARD_POOL_NONCE,
-              rewardPoolType: "dynamic",
-            },
-          ],
+          rewardPools: [DYNAMIC_REWARD_POOL],
         },
         invoker,
         env,
@@ -294,13 +299,7 @@ describe("lifecycle flow", () => {
           stakePool: STAKE_POOL,
           stakePoolMint: STAKE_POOL_MINT,
           depositNonce: DEPOSIT_NONCE,
-          rewardPools: [
-            {
-              rewardMint: REWARD_MINT_FIXED,
-              rewardPoolNonce: FIXED_REWARD_POOL_NONCE,
-              tokenProgramId: TOKEN_PROGRAM_ID,
-            },
-          ],
+          rewardPools: [FIXED_REWARD_POOL],
         },
         invoker,
         env,
@@ -343,13 +342,7 @@ describe("lifecycle flow", () => {
           stakePool: STAKE_POOL,
           stakePoolMint: STAKE_POOL_MINT,
           depositNonce: DEPOSIT_NONCE,
-          rewardPools: [
-            {
-              rewardMint: REWARD_MINT_DYNAMIC,
-              rewardPoolNonce: DYNAMIC_REWARD_POOL_NONCE,
-              rewardPoolType: "dynamic",
-            },
-          ],
+          rewardPools: [DYNAMIC_REWARD_POOL],
         },
         invoker,
         env,

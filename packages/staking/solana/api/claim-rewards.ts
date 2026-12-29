@@ -3,24 +3,19 @@ import { type PublicKey } from "@solana/web3.js";
 import { checkOrCreateAtaBatch, invariant, pk } from "@streamflow/common";
 
 import { deriveRewardPoolPDA, deriveStakeEntryPDA } from "../lib/derive-accounts.js";
-import { createClientFromEnv, type Env, type InstructionResult, type Invoker } from "./types.js";
-
-/** Reward pool claim target; its keys are `rewardMint` and `rewardPoolNonce`, unlike the `stake` shape. */
-export interface ClaimRewardsRewardPool {
-  rewardMint: string | PublicKey;
-  rewardPoolNonce: number;
-  tokenProgramId?: string | PublicKey;
-  rewardPoolType?: "fixed" | "dynamic";
-  rewardPool?: string | PublicKey;
-  governor?: string | PublicKey;
-  vote?: string | PublicKey;
-}
+import {
+  createClientFromEnv,
+  type ClaimRewardPoolRef,
+  type Env,
+  type InstructionResult,
+  type Invoker,
+} from "./types.js";
 
 export interface IClaimRewardsParams {
   stakePool: string | PublicKey;
   stakePoolMint: string | PublicKey;
   depositNonce: number;
-  rewardPools: ClaimRewardsRewardPool[];
+  rewardPools: ClaimRewardPoolRef[];
   tokenProgramId?: string | PublicKey;
   allowOwnerOffCurve?: boolean;
 }
@@ -54,7 +49,7 @@ export async function claimRewards(
   const instructions = (
     await Promise.all(
       params.rewardPools.map(async (rewardPool) => {
-        const rewardMint = pk(rewardPool.rewardMint);
+        const rewardMint = pk(rewardPool.mint);
         const tokenProgramId = pk(rewardPool.tokenProgramId ?? params.tokenProgramId ?? TOKEN_PROGRAM_ID);
         const rewardPoolType = rewardPool.rewardPoolType ?? "fixed";
         const ixs = await checkOrCreateAtaBatch(client.connection, [authority], rewardMint, invoker, tokenProgramId);
@@ -66,7 +61,7 @@ export async function claimRewards(
               rewardPoolProgram.programId,
               stakePool,
               rewardMint,
-              rewardPool.rewardPoolNonce,
+              rewardPool.nonce,
             );
             const rewardEntries = await client.searchRewardEntries({ rewardPool: rewardPoolKey, stakeEntry });
 
@@ -77,7 +72,7 @@ export async function claimRewards(
                   stakePoolMint,
                   rewardMint,
                   depositNonce: params.depositNonce,
-                  rewardPoolNonce: rewardPool.rewardPoolNonce,
+                  rewardPoolNonce: rewardPool.nonce,
                   tokenProgramId,
                   rewardPoolType,
                 },
@@ -92,7 +87,7 @@ export async function claimRewards(
                 stakePoolMint,
                 rewardMint,
                 depositNonce: params.depositNonce,
-                rewardPoolNonce: rewardPool.rewardPoolNonce,
+                rewardPoolNonce: rewardPool.nonce,
                 tokenProgramId,
                 rewardPoolType,
                 governor: rewardPool.governor && pk(rewardPool.governor),
@@ -108,7 +103,7 @@ export async function claimRewards(
             const dynamicProgram = client.programs.rewardPoolDynamicProgram;
             const rewardPoolKey = rewardPool.rewardPool
               ? pk(rewardPool.rewardPool)
-              : deriveRewardPoolPDA(dynamicProgram.programId, stakePool, rewardMint, rewardPool.rewardPoolNonce);
+              : deriveRewardPoolPDA(dynamicProgram.programId, stakePool, rewardMint, rewardPool.nonce);
             const claimInstruction = await dynamicProgram.methods
               .claimRewards()
               .accounts({

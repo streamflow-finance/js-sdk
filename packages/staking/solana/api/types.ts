@@ -73,6 +73,19 @@ export type StakePoolInput =
   | (StakePoolRef & Partial<Record<keyof NewStakePool, never>>)
   | (NewStakePool & { stakePool?: never });
 
+export interface RewardPoolRef {
+  mint: string | PublicKey;
+  nonce: number;
+  tokenProgramId?: string | PublicKey;
+  rewardPoolType?: "fixed" | "dynamic";
+}
+
+export interface ClaimRewardPoolRef extends RewardPoolRef {
+  rewardPool?: string | PublicKey;
+  governor?: string | PublicKey;
+  vote?: string | PublicKey;
+}
+
 export interface FundedRewards {
   rewardMint: string | PublicKey;
   /** Rate: raw reward tokens per unit of effective stake per `rewardPeriod`. */

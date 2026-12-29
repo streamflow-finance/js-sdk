@@ -9,6 +9,7 @@ export { requestUnstake } from "./request-unstake.js";
 export { createClientFromEnv, resolveConnection } from "./types.js";
 export type {
   ClawbackRewardsParams,
+  ClaimRewardPoolRef,
   ContinuousRewards,
   ContinuousStakePoolResult,
   CreateContinuousStakePoolParams,
@@ -21,10 +22,11 @@ export type {
   InstructionResult,
   Invoker,
   NewStakePool,
+  RewardPoolRef,
   StakePoolInput,
   StakePoolRef,
 } from "./types.js";
-export type { IStakeParams, StakeRewardPool } from "./stake.js";
-export type { ClaimRewardsRewardPool, IClaimRewardsParams } from "./claim-rewards.js";
+export type { IStakeParams } from "./stake.js";
+export type { IClaimRewardsParams } from "./claim-rewards.js";
 export type { IUnstakeParams } from "./unstake.js";
 export type { IRequestUnstakeParams } from "./request-unstake.js";
