@@ -8,7 +8,6 @@ import type { CreateInstructionResult, Env, NativeOptions } from "./types.js";
 import { buildVestingParams } from "./create-vesting.js";
 import { create } from "./create.js";
 
-/** Inputs for createPriceVesting: vesting fields plus targetDuration, maxDuration, the oracle, and maxPrice. */
 export interface ICreatePriceVestingParams {
   recipient: string;
   tokenId: string;

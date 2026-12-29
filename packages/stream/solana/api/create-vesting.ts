@@ -7,7 +7,6 @@ import type { BatchInstructionResult, CreateInstructionResult, Env, NativeOption
 import { createClientFromEnv } from "./types.js";
 import { create } from "./create.js";
 
-/** Inputs for createVesting: schedule, optional cliff and allocation, and permissions. */
 export interface ICreateVestingParams {
   recipient: string;
   tokenId: string;

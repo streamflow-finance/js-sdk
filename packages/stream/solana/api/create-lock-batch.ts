@@ -13,7 +13,6 @@ export interface ILockBatchRecipient {
   name: string;
 }
 
-/** Inputs for createLockBatch: recipients sharing one token and unlock time. */
 export interface ICreateLockBatchParams {
   recipients: ILockBatchRecipient[];
   tokenId: string;

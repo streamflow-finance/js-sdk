@@ -7,7 +7,6 @@ import type { CreateInstructionResult, Env, NativeOptions } from "./types.js";
 import { buildLockParams } from "./create-lock.js";
 import { create } from "./create.js";
 
-/** Inputs for createPriceLock: lock fields plus the oracle, maxPrice, and optional floor and expiry. */
 export interface ICreatePriceLockParams {
   recipient: string;
   tokenId: string;

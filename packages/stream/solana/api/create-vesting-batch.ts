@@ -16,7 +16,6 @@ export interface IVestingBatchRecipient {
   amountPerPeriod?: BN;
 }
 
-/** Inputs for createVestingBatch: recipients sharing one token and schedule. */
 export interface ICreateVestingBatchParams {
   recipients: IVestingBatchRecipient[];
   tokenId: string;
