@@ -1,0 +1,16 @@
+{
+  "name": "js-sdk-evals",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "eval": "vitest run --config vitest.evals.config.ts --reporter=vitest-evals/reporter"
+  },
+  "devDependencies": {
+    "@types/node": "24.3.0",
+    "tinyrainbow": "3.2.0",
+    "typescript": "5.9.2",
+    "vitest": "5.1.0",
+    "vitest-evals": "0.18.0"
+  }
+}
