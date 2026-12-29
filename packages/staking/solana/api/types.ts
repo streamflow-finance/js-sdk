@@ -79,6 +79,8 @@ export interface ClaimRewardPoolRef extends RewardPoolRef {
 
 export interface FundedRewards {
   rewardMint: string | PublicKey;
+  /** Token program of `rewardMint`. Defaults to SPL Token; needed when the mint is Token-2022. */
+  rewardTokenProgramId?: string | PublicKey;
   /** Rate: raw reward tokens per unit of effective stake per `rewardPeriod`. */
   rewardAmount: BN;
   rewardPeriod: BN;

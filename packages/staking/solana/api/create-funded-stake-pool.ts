@@ -2,14 +2,7 @@ import { type PublicKey, type TransactionInstruction } from "@solana/web3.js";
 import { normalizeInvoker, pk } from "@streamflow/common";
 
 import type { SolanaStakingClient } from "../client.js";
-import type {
-  CreateFundedStakePoolParams,
-  Env,
-  FundedRewards,
-  InstructionGroupsResult,
-  Invoker,
-  NewStakePool,
-} from "./types.js";
+import type { CreateFundedStakePoolParams, Env, FundedRewards, InstructionGroupsResult, Invoker } from "./types.js";
 import { createClientFromEnv, findFreeStakePoolNonce, isStakePoolRef } from "./types.js";
 
 /** The fixed reward pool is always created at index 0 for a fund-once stake pool. */
@@ -17,7 +10,7 @@ const REWARD_POOL_NONCE = 0;
 
 async function prepareFundedRewardPool(
   client: SolanaStakingClient,
-  params: FundedRewards & Partial<Pick<NewStakePool, "tokenProgramId">>,
+  params: FundedRewards,
   stakePool: PublicKey,
   extParams: { invoker: Invoker },
 ): Promise<{ instructionGroups: TransactionInstruction[][]; rewardPool: PublicKey }> {
@@ -32,7 +25,7 @@ async function prepareFundedRewardPool(
       rewardPeriod: params.rewardPeriod,
       permissionless: params.rewardPoolPermissionless ?? false,
       lastClaimPeriodOpt: params.lastClaimPeriod ?? null,
-      tokenProgramId: params.tokenProgramId,
+      tokenProgramId: params.rewardTokenProgramId,
     },
     extParams,
   );
@@ -45,7 +38,7 @@ async function prepareFundedRewardPool(
       amount: params.amount,
       feeValue: params.feeValue ?? null,
       rewardPoolType: "fixed",
-      tokenProgramId: params.tokenProgramId,
+      tokenProgramId: params.rewardTokenProgramId,
     },
     extParams,
   );
