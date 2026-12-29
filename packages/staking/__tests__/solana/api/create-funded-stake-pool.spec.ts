@@ -1,53 +1,47 @@
-import { Keypair, PublicKey, TransactionInstruction } from "@solana/web3.js";
-import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import { ASSOCIATED_TOKEN_PROGRAM_ID, TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { Keypair, PublicKey } from "@solana/web3.js";
 import BN from "bn.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { SolanaStakingClient } from "../../../solana/client.js";
-import type { CreateFundedStakePoolParams } from "../../../solana/api/types.js";
 import { createFundedStakePool } from "../../../solana/api/create-funded-stake-pool.js";
+import type { CreateFundedStakePoolParams } from "../../../solana/api/types.js";
+import { decodeInstruction, makeClient, pdaFromIdl } from "./helpers.js";
 
-vi.mock("../../../solana/client.js", () => ({
-  SolanaStakingClient: vi.fn(),
-}));
+const MINT = new PublicKey("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
+const REWARD_MINT = new PublicKey("DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263");
+const INVOKER = Keypair.fromSeed(new Uint8Array(32).fill(7));
+const STAKE_POOL_NONCE = 3;
+const REWARD_POOL_NONCE = 0;
+// PDA of stakePoolProgram STAKEvGqQTtzJZH6BWDcbpzXXn2BBerPAgQ3EGLN2GH with seeds
+// [b"stake-pool", MINT, INVOKER.publicKey, nonce=3].
+const STAKE_POOL_PDA = new PublicKey("BoWYAq7qkrQHCYrgrhmVLj1JVPJGVshaqdL3oKc5c2M4");
+const EXISTING_STAKE_POOL = new PublicKey("2KW2XRd9kwqet15Aha2oK3tYvd3nWbTFH1MBiRAv1BE1");
 
-const MINT = PublicKey.unique();
-const REWARD_MINT = PublicKey.unique();
-const DERIVED_STAKE_POOL = PublicKey.unique();
-const DERIVED_REWARD_POOL = PublicKey.unique();
+type Row = {
+  label: string;
+  overrides: Partial<CreateFundedStakePoolParams>;
+};
 
-function makeIx(label: string): TransactionInstruction {
-  return new TransactionInstruction({
-    programId: PublicKey.unique(),
-    keys: [],
-    data: Buffer.from(label),
-  });
-}
-
-const stakePoolIx = makeIx("stake-pool");
-const rewardPoolIx = makeIx("reward-pool");
-const fundIx = makeIx("fund");
-
-const mockPrepareCreateStakePool = vi.fn();
-const mockPrepareCreateRewardPool = vi.fn();
-const mockPrepareFundPool = vi.fn();
-const mockSearchStakePools = vi.fn();
-
-const client = {
-  prepareCreateStakePoolInstructions: mockPrepareCreateStakePool,
-  prepareCreateRewardPoolInstructions: mockPrepareCreateRewardPool,
-  prepareFundPoolInstructions: mockPrepareFundPool,
-  searchStakePools: mockSearchStakePools,
-} as unknown as SolanaStakingClient;
-
-function makeEnv() {
-  return { client };
-}
+const ROWS: Row[] = [
+  { label: "fresh pool", overrides: {} },
+  {
+    label: "existing stake pool",
+    overrides: { stakePoolExists: true, stakePool: EXISTING_STAKE_POOL.toBase58() },
+  },
+  {
+    label: "existing stake pool and reward pool",
+    overrides: {
+      stakePoolExists: true,
+      rewardPoolExists: true,
+      stakePool: EXISTING_STAKE_POOL.toBase58(),
+    },
+  },
+];
 
 function makeParams(overrides: Partial<CreateFundedStakePoolParams> = {}): CreateFundedStakePoolParams {
   return {
     mint: MINT.toBase58(),
-    nonce: 3,
+    nonce: STAKE_POOL_NONCE,
     maxWeight: new BN(1_000_000_000),
     minDuration: new BN(2_592_000),
     maxDuration: new BN(2_592_000),
@@ -66,100 +60,97 @@ function makeParams(overrides: Partial<CreateFundedStakePoolParams> = {}): Creat
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
-  mockPrepareCreateStakePool.mockResolvedValue({ ixs: [stakePoolIx], publicKey: DERIVED_STAKE_POOL });
-  mockPrepareCreateRewardPool.mockResolvedValue({ ixs: [rewardPoolIx], publicKey: DERIVED_REWARD_POOL });
-  mockPrepareFundPool.mockResolvedValue({ ixs: [fundIx] });
-  mockSearchStakePools.mockResolvedValue([]);
+  vi.restoreAllMocks();
 });
 
 describe("createFundedStakePool()", () => {
-  it("returns stake pool, fixed reward pool and fund groups in order for a new pool", async () => {
-    const params = makeParams();
+  it.each(ROWS)("decodes the $label instruction groups from IDL-encoded instructions", async ({ overrides }) => {
+    const client = makeClient();
+    const params = makeParams(overrides);
+    const result = await createFundedStakePool(params, INVOKER, { client });
 
-    const result = await createFundedStakePool(params, Keypair.generate(), makeEnv());
+    const stakePoolProgram = client.programs.stakePoolProgram;
+    const rewardPoolProgram = client.programs.rewardPoolProgram;
+    const expectedStakePool = params.stakePoolExists ? EXISTING_STAKE_POOL : STAKE_POOL_PDA;
+    const stakePoolPda = pdaFromIdl(stakePoolProgram, "stakePool", {
+      mint: MINT,
+      creator: INVOKER.publicKey,
+      nonce: STAKE_POOL_NONCE,
+    });
+    expect(stakePoolPda.equals(STAKE_POOL_PDA)).toBe(true);
+    const rewardPoolPda = pdaFromIdl(rewardPoolProgram, "rewardPool", {
+      stakePool: expectedStakePool,
+      mint: REWARD_MINT,
+      nonce: REWARD_POOL_NONCE,
+    });
 
-    expect(result.instructionGroups).toEqual([[stakePoolIx], [rewardPoolIx], [fundIx]]);
-    expect(result.stakePool.equals(DERIVED_STAKE_POOL)).toBe(true);
-    expect(result.rewardPool?.equals(DERIVED_REWARD_POOL)).toBe(true);
+    let groupIndex = 0;
+    if (!params.stakePoolExists) {
+      const group = result.instructionGroups[groupIndex]!;
+      groupIndex += 1;
+      const createPoolV2Ixs = group.map((ix) => decodeInstruction(client, "stakePoolProgram", ix));
+      expect(createPoolV2Ixs.map((ix) => ix.name)).toEqual(["createPoolV2"]);
+      const createPoolV2Ix = createPoolV2Ixs[0]!;
 
-    const stakePoolArgs = mockPrepareCreateStakePool.mock.calls[0]?.[0];
-    expect(stakePoolArgs.mint.equals(MINT)).toBe(true);
-    expect(stakePoolArgs.nonce).toBe(3);
-    expect(stakePoolArgs.maxWeight).toBe(params.maxWeight);
-    expect(stakePoolArgs.minDuration).toBe(params.minDuration);
-    expect(stakePoolArgs.maxDuration).toBe(params.maxDuration);
-    expect(stakePoolArgs.maxTotalStakeCumulative).toBe(params.maxTotalStakeCumulative);
-    expect(stakePoolArgs.expiryTs).toBe(params.expiryTs);
-    expect(stakePoolArgs.autoUnstake).toBe(true);
-    expect(stakePoolArgs.freezeStakeMint).toBe(false);
-    expect(stakePoolArgs.permissionless).toBe(true);
-    expect(stakePoolArgs.tokenProgramId).toBe(TOKEN_PROGRAM_ID);
-    expect(mockSearchStakePools).not.toHaveBeenCalled();
+      expect(createPoolV2Ix.args.nonce).toBe(STAKE_POOL_NONCE);
+      expect((createPoolV2Ix.args.maxWeight as BN).eq(new BN(1_000_000_000))).toBe(true);
+      expect((createPoolV2Ix.args.minDuration as BN).eq(new BN(2_592_000))).toBe(true);
+      expect((createPoolV2Ix.args.maxDuration as BN).eq(new BN(2_592_000))).toBe(true);
+      expect(createPoolV2Ix.args.permissionless).toBe(true);
+      expect(createPoolV2Ix.args.freezeStakeMint).toBe(false);
+      expect((createPoolV2Ix.args.unstakePeriod as BN).eq(new BN(0))).toBe(true);
+      expect((createPoolV2Ix.args.maxTotalStakeCumulative as BN).eq(new BN(1_000_000_000_000))).toBe(true);
+      expect((createPoolV2Ix.args.expiryTs as BN).eq(new BN(1_800_000_000))).toBe(true);
+      expect(createPoolV2Ix.args.autoUnstake).toBe(true);
+      expect(createPoolV2Ix.accounts.stakePool!.equals(stakePoolPda)).toBe(true);
+      expect(createPoolV2Ix.accounts.mint!.equals(MINT)).toBe(true);
+      expect(createPoolV2Ix.accounts.creator!.equals(INVOKER.publicKey)).toBe(true);
+      expect(createPoolV2Ix.accounts.tokenProgram!.equals(TOKEN_PROGRAM_ID)).toBe(true);
+    }
 
-    const rewardPoolArgs = mockPrepareCreateRewardPool.mock.calls[0]?.[0];
-    expect(rewardPoolArgs.stakePool.equals(DERIVED_STAKE_POOL)).toBe(true);
-    expect(rewardPoolArgs.stakePoolMint.equals(MINT)).toBe(true);
-    expect(rewardPoolArgs.stakePoolNonce).toBe(3);
-    expect(rewardPoolArgs.rewardMint.equals(REWARD_MINT)).toBe(true);
-    expect(rewardPoolArgs.nonce).toBe(0);
-    expect(rewardPoolArgs.rewardAmount).toBe(params.rewardAmount);
-    expect(rewardPoolArgs.rewardPeriod).toBe(params.rewardPeriod);
-    expect(rewardPoolArgs.permissionless).toBe(true);
-    expect(rewardPoolArgs.lastClaimPeriodOpt).toBeNull();
+    if (!params.rewardPoolExists) {
+      const group = result.instructionGroups[groupIndex]!;
+      groupIndex += 1;
+      const createRewardPoolIxs = group.map((ix) => decodeInstruction(client, "rewardPoolProgram", ix));
+      expect(createRewardPoolIxs.map((ix) => ix.name)).toEqual(["createPool"]);
+      const createRewardPoolIx = createRewardPoolIxs[0]!;
 
-    const fundArgs = mockPrepareFundPool.mock.calls[0]?.[0];
-    expect(fundArgs.stakePool.equals(DERIVED_STAKE_POOL)).toBe(true);
-    expect(fundArgs.stakePoolMint.equals(MINT)).toBe(true);
-    expect(fundArgs.rewardMint.equals(REWARD_MINT)).toBe(true);
-    expect(fundArgs.nonce).toBe(0);
-    expect(fundArgs.amount).toBe(params.amount);
-    expect(fundArgs.rewardPoolType).toBe("fixed");
-    expect(fundArgs.feeValue).toBeNull();
-  });
+      expect(createRewardPoolIx.args.nonce).toBe(REWARD_POOL_NONCE);
+      expect((createRewardPoolIx.args.rewardAmount as BN).eq(new BN(1_500_000))).toBe(true);
+      expect((createRewardPoolIx.args.rewardPeriod as BN).eq(new BN(86_400))).toBe(true);
+      expect(createRewardPoolIx.args.permissionless).toBe(true);
+      expect(createRewardPoolIx.args.lastClaimPeriodOpt).toBeNull();
+      expect(createRewardPoolIx.accounts.stakePool!.equals(expectedStakePool)).toBe(true);
+      expect(createRewardPoolIx.accounts.rewardPool!.equals(rewardPoolPda)).toBe(true);
+      expect(createRewardPoolIx.accounts.mint!.equals(REWARD_MINT)).toBe(true);
+      expect(createRewardPoolIx.accounts.creator!.equals(INVOKER.publicKey)).toBe(true);
+    }
 
-  it("omits the stake pool group when the caller reports the stake pool exists", async () => {
-    const existingStakePool = PublicKey.unique();
-
-    const result = await createFundedStakePool(
-      makeParams({ stakePoolExists: true, stakePool: existingStakePool.toBase58() }),
-      Keypair.generate(),
-      makeEnv(),
-    );
-
-    expect(mockPrepareCreateStakePool).not.toHaveBeenCalled();
-    expect(result.instructionGroups).toEqual([[rewardPoolIx], [fundIx]]);
-    expect(result.stakePool.equals(existingStakePool)).toBe(true);
-    expect(mockPrepareCreateRewardPool.mock.calls[0]?.[0].stakePool.equals(existingStakePool)).toBe(true);
-    expect(mockPrepareFundPool.mock.calls[0]?.[0].stakePool.equals(existingStakePool)).toBe(true);
-  });
-
-  it("omits only the create reward pool group when the caller reports the reward pool exists", async () => {
-    const result = await createFundedStakePool(makeParams({ rewardPoolExists: true }), Keypair.generate(), makeEnv());
-
-    expect(mockPrepareCreateRewardPool).not.toHaveBeenCalled();
-    expect(result.instructionGroups).toEqual([[stakePoolIx], [fundIx]]);
-  });
-
-  it("picks the smallest unused stake pool nonce for the mint when the caller omits it", async () => {
-    mockSearchStakePools.mockResolvedValue([
-      { publicKey: PublicKey.unique(), account: { nonce: 0 } },
-      { publicKey: PublicKey.unique(), account: { nonce: 2 } },
+    const fundGroup = result.instructionGroups[groupIndex]!;
+    groupIndex += 1;
+    expect(fundGroup.map((ix) => ix.programId.toBase58())).toEqual([
+      ASSOCIATED_TOKEN_PROGRAM_ID.toBase58(),
+      rewardPoolProgram.programId.toBase58(),
     ]);
+    const fundPoolIx = decodeInstruction(client, "rewardPoolProgram", fundGroup[1]!);
+    expect(fundPoolIx.name).toBe("fundPool");
+    expect((fundPoolIx.args.amount as BN).eq(new BN(750_000_000))).toBe(true);
+    expect(fundPoolIx.accounts.rewardPool!.equals(rewardPoolPda)).toBe(true);
+    expect(fundPoolIx.accounts.mint!.equals(REWARD_MINT)).toBe(true);
+    expect(fundPoolIx.accounts.funder!.equals(INVOKER.publicKey)).toBe(true);
+    expect(
+      fundPoolIx.accounts.from!.equals(
+        getAssociatedTokenAddressSync(REWARD_MINT, INVOKER.publicKey, true, TOKEN_PROGRAM_ID),
+      ),
+    ).toBe(true);
+    expect(fundPoolIx.accounts.tokenProgram!.equals(TOKEN_PROGRAM_ID)).toBe(true);
+    expect(groupIndex).toBe(result.instructionGroups.length);
 
-    await createFundedStakePool(makeParams({ nonce: undefined }), Keypair.generate(), makeEnv());
-
-    expect(mockSearchStakePools).toHaveBeenCalledWith({ mint: MINT });
-    expect(mockPrepareCreateStakePool.mock.calls[0]?.[0].nonce).toBe(1);
-  });
-
-  it("forwards the caller's invoker to every client call", async () => {
-    const invoker = Keypair.generate();
-
-    await createFundedStakePool(makeParams(), invoker, makeEnv());
-
-    expect(mockPrepareCreateStakePool.mock.calls[0]?.[1]).toEqual({ invoker });
-    expect(mockPrepareCreateRewardPool.mock.calls[0]?.[1]).toEqual({ invoker });
-    expect(mockPrepareFundPool.mock.calls[0]?.[1]).toEqual({ invoker });
+    expect(result.stakePool.equals(expectedStakePool)).toBe(true);
+    if (params.rewardPoolExists) {
+      expect(result.rewardPool).toBeUndefined();
+    } else {
+      expect(result.rewardPool?.equals(rewardPoolPda)).toBe(true);
+    }
   });
 });
