@@ -89,6 +89,10 @@ export type CloseStakeEntryArgs = Omit<StakeBaseArgs, "stakePoolMint" | "tokenPr
 
 /** `fund_pool` never reads the stake pool mint, so it is not part of the args. */
 export interface FundPoolArgs extends Omit<BaseStakePoolArgs, "stakePoolMint">, TokenProgram, RewardPoolProgram {
+  /**
+   * @deprecated Not read by `fund_pool`. Kept so existing callers compile; removed in the next major.
+   */
+  stakePoolMint?: Address;
   amount: BN;
   nonce: number;
   rewardMint: Address;
@@ -108,6 +112,14 @@ export interface CreateRewardEntryArgs extends BaseStakePoolArgs, TokenProgram, 
 
 /** `create_pool` never reads the stake pool mint, so it is not part of the args. */
 export interface CreateRewardPoolArgs extends Omit<BaseStakePoolArgs, "stakePoolMint">, TokenProgram {
+  /**
+   * @deprecated Not read by `create_pool`. Kept so existing callers compile; removed in the next major.
+   */
+  stakePoolMint?: Address;
+  /**
+   * @deprecated Not read by `create_pool`. Kept so existing callers compile; removed in the next major.
+   */
+  stakePoolNonce?: number;
   rewardMint: Address;
   nonce: number;
   rewardAmount: BN;
