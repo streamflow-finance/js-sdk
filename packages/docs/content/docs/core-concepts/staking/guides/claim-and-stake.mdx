@@ -1,0 +1,262 @@
+---
+title: "Guide: Claim and Stake"
+description: Claim an airdrop allocation with its proof and stake the claimed tokens, using the composable API or SolanaStakingClient.
+---
+
+import { Step, Steps } from "fumadocs-ui/components/steps";
+import { Tab, Tabs } from "fumadocs-ui/components/tabs";
+
+Use this flow when you already have the proof and amounts. It claims the airdrop allocation with its proof and stakes the full claimable amount in a dynamic reward pool; the `stake` `rewardPools` entry creates the reward entry, and the airdrop claim guide covers fetching the proof from the API.
+
+<Tabs items={["Composable API", "SolanaStakingClient"]}>
+<Tab value="Composable API">
+
+`claimAirdrop` and `stake` return instructions only; you build, sign, and execute the transactions in one TypeScript script split across three code blocks.
+
+<Steps>
+<Step>
+
+### Phase 1 - Get instructions
+
+`claimAirdrop` takes `distributorAddress`, `proof`, `amountUnlocked`, and `amountLocked`; the claimable amount is `amountUnlocked + amountLocked`. To create the reward entry, pass `stake` a dynamic `rewardPools` entry; `duration` and `rewardPoolNonce` come from your pool.
+
+```ts
+import {
+  Connection,
+  Keypair,
+  TransactionMessage,
+  VersionedTransaction,
+  type TransactionInstruction,
+} from "@solana/web3.js";
+import BN from "bn.js";
+
+import { ICluster } from "@streamflow/common";
+import { claimAirdrop } from "@streamflow/distributor/solana/api";
+import { stake } from "@streamflow/staking/solana/api";
+
+const connection = new Connection("https://api.devnet.solana.com", "confirmed");
+const invoker = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(process.env.KEYPAIR!)));
+const env = { connection, cluster: ICluster.Devnet };
+
+const distributorAddress = "DistributorAddress...";
+const proof: number[][] = [[1, 2, 3]];
+// amounts are in the mint's base units (divide by 10^decimals for the token amount)
+const amountUnlocked = new BN(1_000_000);
+const amountLocked = new BN(0);
+const claimableAmount = amountUnlocked.add(amountLocked);
+
+const stakePool = "StakePoolAddress...";
+const stakePoolMint = "StakePoolMintAddress...";
+const rewardMint = "RewardMintAddress...";
+const rewardPoolNonce = 0;
+const duration = new BN(30 * 86_400); // 30 days, in seconds
+
+const { instructions: claimInstructions } = await claimAirdrop(
+  { distributorAddress, proof, amountUnlocked, amountLocked },
+  invoker,
+  env,
+);
+
+const { instructions: stakeInstructions } = await stake(
+  {
+    stakePool,
+    stakePoolMint,
+    amount: claimableAmount,
+    duration,
+    rewardPools: [{ mint: rewardMint, nonce: rewardPoolNonce, rewardPoolType: "dynamic" }],
+  },
+  invoker,
+  env,
+);
+```
+
+</Step>
+<Step>
+
+### Phase 2 - Build transaction
+
+Build a versioned transaction for each instruction array with the current blockhash and the invoker as fee payer.
+
+```ts
+async function buildTransaction(
+  instructions: TransactionInstruction[],
+): Promise<{ transaction: VersionedTransaction; blockhash: string; lastValidBlockHeight: number }> {
+  const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
+  const messageV0 = new TransactionMessage({
+    payerKey: invoker.publicKey,
+    recentBlockhash: blockhash,
+    instructions,
+  }).compileToV0Message();
+
+  return {
+    transaction: new VersionedTransaction(messageV0),
+    blockhash,
+    lastValidBlockHeight,
+  };
+}
+
+const claimBuilt = await buildTransaction(claimInstructions);
+const stakeBuilt = await buildTransaction(stakeInstructions);
+```
+
+</Step>
+<Step>
+
+### Phase 3 - Sign and execute
+
+Sign each transaction with the invoker and send it. To have the claimed tokens in the wallet before staking, send the claim transaction before the stake transaction.
+
+```ts
+async function signAndExecute(built: {
+  transaction: VersionedTransaction;
+  blockhash: string;
+  lastValidBlockHeight: number;
+}): Promise<string> {
+  built.transaction.sign([invoker]);
+  const signature = await connection.sendTransaction(built.transaction);
+  await connection.confirmTransaction(
+    { signature, blockhash: built.blockhash, lastValidBlockHeight: built.lastValidBlockHeight },
+    "confirmed",
+  );
+  return signature;
+}
+
+console.log("Claim transaction:", await signAndExecute(claimBuilt));
+console.log("Stake transaction:", await signAndExecute(stakeBuilt));
+```
+
+</Step>
+</Steps>
+
+</Tab>
+<Tab value="SolanaStakingClient">
+
+`SolanaDistributorClient.claim()` and `SolanaStakingClient.stakeAndCreateEntries()` build, sign, and submit each transaction in one call.
+
+<Steps>
+<Step>
+
+### Import and initialize
+
+```ts
+import { Keypair } from "@solana/web3.js";
+import BN from "bn.js";
+
+import { ICluster } from "@streamflow/common";
+import { SolanaDistributorClient } from "@streamflow/distributor/solana";
+import { SolanaStakingClient } from "@streamflow/staking";
+
+const invoker = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(process.env.KEYPAIR!)));
+
+const distributorClient = new SolanaDistributorClient({
+  clusterUrl: "https://api.devnet.solana.com",
+  cluster: ICluster.Devnet,
+  apiUrl: "https://api-public.streamflow.finance",
+});
+const stakingClient = new SolanaStakingClient({
+  clusterUrl: "https://api.devnet.solana.com",
+  cluster: ICluster.Devnet,
+});
+
+const distributorAddress = "DistributorAddress...";
+const proof: number[][] = [[1, 2, 3]];
+// amounts are in the mint's base units (divide by 10^decimals for the token amount)
+const amountUnlocked = new BN(1_000_000);
+const amountLocked = new BN(0);
+const claimableAmount = amountUnlocked.add(amountLocked);
+
+const stakePool = "StakePoolAddress...";
+const stakePoolMint = "StakePoolMintAddress...";
+const rewardMint = "RewardMintAddress...";
+const rewardPoolNonce = 0;
+const stakeEntryNonce = 0;
+const duration = new BN(30 * 86_400); // 30 days, in seconds
+```
+
+</Step>
+<Step>
+
+### Claim and stake
+
+`claim` sends the claim transaction first. `stakeAndCreateEntries` then stakes the claimable amount and creates the dynamic reward entry. Use `stake` for a stake-only one-call variant without `rewardPools`; the staking client calls do not create missing stake-pool or stake-mint ATAs.
+
+```ts
+const { txId: claimTxId } = await distributorClient.claim(
+  {
+    id: distributorAddress,
+    proof,
+    amountUnlocked,
+    amountLocked,
+    claimableAmount,
+  },
+  { invoker },
+);
+
+const { txId: stakeTxId } = await stakingClient.stakeAndCreateEntries(
+  {
+    stakePool,
+    stakePoolMint,
+    nonce: stakeEntryNonce,
+    amount: claimableAmount,
+    duration,
+    rewardPools: [{ mint: rewardMint, nonce: rewardPoolNonce, rewardPoolType: "dynamic" }],
+  },
+  { invoker },
+);
+
+console.log("Claim transaction:", claimTxId);
+console.log("Stake transaction:", stakeTxId);
+```
+
+</Step>
+<Step>
+
+### Fine-grained control (optional)
+
+`prepareClaimInstructions` returns `TransactionInstruction[]`; `prepareStakeAndCreateEntriesInstructions` returns `{ ixs }`.
+
+```ts
+const claimInstructions = await distributorClient.prepareClaimInstructions(
+  {
+    id: distributorAddress,
+    proof,
+    amountUnlocked,
+    amountLocked,
+    claimableAmount,
+  },
+  { invoker: { publicKey: invoker.publicKey } },
+);
+
+const { ixs: stakeInstructions } = await stakingClient.prepareStakeAndCreateEntriesInstructions(
+  {
+    stakePool,
+    stakePoolMint,
+    nonce: stakeEntryNonce,
+    amount: claimableAmount,
+    duration,
+    rewardPools: [{ mint: rewardMint, nonce: rewardPoolNonce, rewardPoolType: "dynamic" }],
+  },
+  { invoker: { publicKey: invoker.publicKey } },
+);
+
+// Both are TransactionInstruction[] - add to any transaction
+```
+
+</Step>
+</Steps>
+
+</Tab>
+</Tabs>
+
+## What to watch
+
+- `claimAirdrop` checks a given `proof` on chain; without `proof`, it fetches the proof and amounts for `claimantAddress` from the API.
+- `rewardPoolNonce` must match the dynamic reward pool, and composable `stake` creates any missing stake-pool and stake-mint ATAs.
+- These examples are unverified: they use placeholder addresses and send no transaction. Simulate both transactions on devnet before mainnet.
+
+## What's next
+
+- [Withdraw and stake](/docs/core-concepts/staking/guides/withdraw-and-stake) with the composable API or `SolanaStakingClient`
+- [Claim an airdrop](/docs/core-concepts/airdrops/guides/claim-airdrop) with `claimAirdrop` or `SolanaDistributorClient.claim`
+- [Staking overview](/docs/core-concepts/staking)
+- [Staking API reference](/docs/api/staking)

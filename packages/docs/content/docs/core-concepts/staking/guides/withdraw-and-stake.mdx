@@ -1,0 +1,244 @@
+---
+title: "Guide: Withdraw and Stake"
+description: Withdraw a vesting stream and stake the withdrawn tokens, using the composable API or SolanaStakingClient.
+---
+
+import { Step, Steps } from "fumadocs-ui/components/steps";
+import { Tab, Tabs } from "fumadocs-ui/components/tabs";
+
+Use this flow when the recipient controls the stream: it withdraws the claimable amount from a vesting stream and stakes the withdrawn tokens. The stream `Env` needs `programId`; the staking `Env` does not, and both instruction sets go into one transaction.
+
+<Tabs items={["Composable API", "SolanaStakingClient"]}>
+<Tab value="Composable API">
+
+The three code blocks form one complete TypeScript script. `withdraw` takes the stream `Env` (`programId` plus `connection` and `cluster`, or `rpcUrl` with optional `cluster`); `stake` takes the staking `Env`.
+
+<Steps>
+<Step>
+
+### Phase 1 - Get instructions
+
+`withdraw` returns instructions for the stream ID and amount. To stake the same amount and create the reward entry, pass `stake` a `rewardPools` entry for the dynamic reward pool. `streamId`, `claimableAmount`, `duration`, and `rewardPoolNonce` are inputs you supply.
+
+For stream operations and state, see [Stream Lifecycle](/docs/core-concepts/streams/stream-lifecycle).
+
+```ts
+import {
+  Connection,
+  Keypair,
+  PublicKey,
+  TransactionMessage,
+  VersionedTransaction,
+  type TransactionInstruction,
+} from "@solana/web3.js";
+import BN from "bn.js";
+
+import { ICluster } from "@streamflow/common";
+import { stake } from "@streamflow/staking/solana/api";
+import { withdraw } from "@streamflow/stream/solana/api";
+
+const connection = new Connection("https://api.devnet.solana.com", "confirmed");
+const invoker = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(process.env.KEYPAIR!)));
+const env = { connection, cluster: ICluster.Devnet };
+const streamEnv = {
+  ...env,
+  programId: new PublicKey("HqDGZjaVRXJ9MGRQEw7qDc2rAr6iH1n1kAQdCZaCMfMZ"),
+};
+
+const streamId = "StreamId...";
+// amounts are in the mint's base units (divide by 10^decimals for the token amount)
+const claimableAmount = new BN(1_000_000);
+const stakePool = "StakePoolAddress...";
+const stakePoolMint = "StakePoolMintAddress...";
+const rewardMint = "RewardMintAddress...";
+const rewardPoolNonce = 0;
+const duration = new BN(30 * 86_400); // 30 days, in seconds
+
+const { instructions: withdrawInstructions } = await withdraw(
+  { id: streamId, amount: claimableAmount },
+  invoker,
+  streamEnv,
+);
+
+const { instructions: stakeInstructions } = await stake(
+  {
+    stakePool,
+    stakePoolMint,
+    amount: claimableAmount,
+    duration,
+    rewardPools: [{ mint: rewardMint, nonce: rewardPoolNonce, rewardPoolType: "dynamic" }],
+  },
+  invoker,
+  env,
+);
+```
+
+</Step>
+<Step>
+
+### Phase 2 - Build transaction
+
+Build one versioned transaction from the withdraw instructions followed by the stake instructions, with the current blockhash and the invoker as fee payer.
+
+```ts
+async function buildTransaction(
+  instructions: TransactionInstruction[],
+): Promise<{ transaction: VersionedTransaction; blockhash: string; lastValidBlockHeight: number }> {
+  const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
+  const messageV0 = new TransactionMessage({
+    payerKey: invoker.publicKey,
+    recentBlockhash: blockhash,
+    instructions,
+  }).compileToV0Message();
+
+  return {
+    transaction: new VersionedTransaction(messageV0),
+    blockhash,
+    lastValidBlockHeight,
+  };
+}
+
+const built = await buildTransaction([...withdrawInstructions, ...stakeInstructions]);
+```
+
+</Step>
+<Step>
+
+### Phase 3 - Sign and execute
+
+Sign the transaction with the invoker and send it.
+
+```ts
+async function signAndExecute(built: {
+  transaction: VersionedTransaction;
+  blockhash: string;
+  lastValidBlockHeight: number;
+}): Promise<string> {
+  built.transaction.sign([invoker]);
+  const signature = await connection.sendTransaction(built.transaction);
+  await connection.confirmTransaction(
+    { signature, blockhash: built.blockhash, lastValidBlockHeight: built.lastValidBlockHeight },
+    "confirmed",
+  );
+  return signature;
+}
+
+console.log("Withdraw and stake transaction:", await signAndExecute(built));
+```
+
+</Step>
+</Steps>
+
+</Tab>
+<Tab value="SolanaStakingClient">
+
+`SolanaStreamClient.withdraw()` and `SolanaStakingClient.stakeAndCreateEntries()` build, sign, and submit each transaction in one call.
+
+<Steps>
+<Step>
+
+### Import and initialize
+
+```ts
+import { Keypair } from "@solana/web3.js";
+import BN from "bn.js";
+
+import { ICluster } from "@streamflow/common";
+import { SolanaStakingClient } from "@streamflow/staking";
+import { SolanaStreamClient } from "@streamflow/stream";
+
+const invoker = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(process.env.KEYPAIR!)));
+
+const streamClient = new SolanaStreamClient({
+  clusterUrl: "https://api.devnet.solana.com",
+  cluster: ICluster.Devnet,
+});
+const stakingClient = new SolanaStakingClient({
+  clusterUrl: "https://api.devnet.solana.com",
+  cluster: ICluster.Devnet,
+});
+
+const streamId = "StreamId...";
+// amounts are in the mint's base units (divide by 10^decimals for the token amount)
+const claimableAmount = new BN(1_000_000);
+const stakePool = "StakePoolAddress...";
+const stakePoolMint = "StakePoolMintAddress...";
+const rewardMint = "RewardMintAddress...";
+const rewardPoolNonce = 0;
+const stakeEntryNonce = 0;
+const duration = new BN(30 * 86_400); // 30 days, in seconds
+```
+
+</Step>
+<Step>
+
+### Withdraw and stake
+
+`withdraw` sends the stream withdrawal first. `stakeAndCreateEntries` then stakes the withdrawn amount and creates the dynamic reward entry. Use `stake` for a stake-only one-call variant without `rewardPools`; the staking client calls do not create missing stake-pool or stake-mint ATAs.
+
+```ts
+const { txId: withdrawTxId } = await streamClient.withdraw({ id: streamId, amount: claimableAmount }, { invoker });
+
+const { txId: stakeTxId } = await stakingClient.stakeAndCreateEntries(
+  {
+    stakePool,
+    stakePoolMint,
+    nonce: stakeEntryNonce,
+    amount: claimableAmount,
+    duration,
+    rewardPools: [{ mint: rewardMint, nonce: rewardPoolNonce, rewardPoolType: "dynamic" }],
+  },
+  { invoker },
+);
+
+console.log("Withdraw transaction:", withdrawTxId);
+console.log("Stake transaction:", stakeTxId);
+```
+
+</Step>
+<Step>
+
+### Fine-grained control (optional)
+
+`prepareWithdrawInstructions` returns `TransactionInstruction[]`; `prepareStakeAndCreateEntriesInstructions` returns `{ ixs }`. Combine them into one transaction or send them separately.
+
+```ts
+const withdrawInstructions = await streamClient.prepareWithdrawInstructions(
+  { id: streamId, amount: claimableAmount },
+  { invoker: { publicKey: invoker.publicKey } },
+);
+
+const { ixs: stakeInstructions } = await stakingClient.prepareStakeAndCreateEntriesInstructions(
+  {
+    stakePool,
+    stakePoolMint,
+    nonce: stakeEntryNonce,
+    amount: claimableAmount,
+    duration,
+    rewardPools: [{ mint: rewardMint, nonce: rewardPoolNonce, rewardPoolType: "dynamic" }],
+  },
+  { invoker: { publicKey: invoker.publicKey } },
+);
+
+const instructions = [...withdrawInstructions, ...stakeInstructions];
+// instructions: TransactionInstruction[] - add to one transaction or send separately
+```
+
+</Step>
+</Steps>
+
+</Tab>
+</Tabs>
+
+## What to watch
+
+- In the composable API, `withdraw` uses the stream `Env` with `programId`; `stake` uses the staking `Env` with the same connection and cluster.
+- Composable `stake` creates any missing stake-pool and stake-mint ATAs and the dynamic reward entry from `rewardPools`.
+- These examples are unverified: the code uses placeholder addresses and sends no transaction. If the combined instructions exceed one transaction, send withdraw then stake as two transactions.
+
+## What's next
+
+- [Stream Lifecycle](/docs/core-concepts/streams/stream-lifecycle) for stream state and operations
+- [Lifecycle Operations](/docs/core-concepts/streams/lifecycle) with composable helpers or `SolanaStreamClient`
+- [Staking overview](/docs/core-concepts/staking)
+- [Staking API reference](/docs/api/staking)

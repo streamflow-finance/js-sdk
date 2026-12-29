@@ -1,0 +1,525 @@
+---
+title: Staking
+description: Stake pools, fixed and dynamic reward pools, and the composable staking API.
+---
+
+import { Step, Steps } from "fumadocs-ui/components/steps";
+
+Create stake pools and reward pools, stake, claim, and unstake with composable helpers in `@streamflow/staking/solana/api` or `SolanaStakingClient`. To inspect, batch, or custom-sign, use the builders; they can still read RPC accounts, so pass explicit nonces to pool and stake helpers to skip `.all()` scans.
+
+## Create a pool, stake, claim, and unstake
+
+1. For a fixed reward pool, call `createFundedStakePool`; for a dynamic pool and fund delegate, call `createContinuousStakePool`. Send each `instructionGroups` entry as its own transaction.
+2. Call `stake` with `rewardPools`; it creates missing stake-pool and stake-mint ATAs and reward entries.
+3. Call `claimRewards`; fixed pools create a missing reward entry, dynamic pools need one.
+4. To close the entry and return its rent, call `unstake` with `shouldClose: true`.
+
+```ts
+import {
+  Connection,
+  Keypair,
+  TransactionMessage,
+  VersionedTransaction,
+  type TransactionInstruction,
+} from "@solana/web3.js";
+import BN from "bn.js";
+
+import { ICluster } from "@streamflow/common";
+import { claimRewards, createFundedStakePool, stake, unstake } from "@streamflow/staking/solana/api";
+
+const connection = new Connection("https://api.devnet.solana.com", "confirmed");
+const invoker = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(process.env.KEYPAIR!)));
+const env = { connection, cluster: ICluster.Devnet };
+
+const stakePoolMint = "StakePoolMintAddress...";
+const rewardMint = "RewardMintAddress...";
+const duration = new BN(30 * 86_400); // 30 days, in seconds
+
+async function sendInstructions(instructions: TransactionInstruction[]): Promise<string> {
+  const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
+  const messageV0 = new TransactionMessage({
+    payerKey: invoker.publicKey,
+    recentBlockhash: blockhash,
+    instructions,
+  }).compileToV0Message();
+  const transaction = new VersionedTransaction(messageV0);
+  transaction.sign([invoker]);
+  const signature = await connection.sendTransaction(transaction);
+  await connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, "confirmed");
+  return signature;
+}
+
+const { instructionGroups, stakePool } = await createFundedStakePool(
+  {
+    mint: stakePoolMint,
+    nonce: 0,
+    maxWeight: new BN(1_000_000_000), // 1x weight (SCALE_PRECISION_FACTOR of 1e9)
+    minDuration: new BN(86_400), // 1 day, in seconds
+    maxDuration: new BN(31_536_000), // 365 days, in seconds
+    rewardMint,
+    // amounts are in the mint's base units (divide by 10^decimals for the token amount)
+    rewardAmount: new BN(1_000_000),
+    rewardPeriod: new BN(86_400), // 1 day, in seconds
+    amount: new BN(1_000_000_000),
+  },
+  invoker,
+  env,
+);
+for (const group of instructionGroups) {
+  console.log("Pool transaction:", await sendInstructions(group));
+}
+
+const { instructions: stakeInstructions } = await stake(
+  {
+    stakePool,
+    stakePoolMint,
+    // amounts are in the mint's base units (divide by 10^decimals for the token amount)
+    amount: new BN(1_000_000),
+    duration,
+    rewardPools: [{ mint: rewardMint, nonce: 0, rewardPoolType: "fixed" }],
+  },
+  invoker,
+  env,
+);
+console.log("Stake transaction:", await sendInstructions(stakeInstructions));
+
+const { instructions: claimInstructions } = await claimRewards(
+  {
+    stakePool,
+    stakePoolMint,
+    depositNonce: 0,
+    rewardPools: [{ mint: rewardMint, nonce: 0, rewardPoolType: "fixed" }],
+  },
+  invoker,
+  env,
+);
+console.log("Claim transaction:", await sendInstructions(claimInstructions));
+
+const { instructions: unstakeInstructions } = await unstake(
+  { stakePool, stakePoolMint, nonce: 0, shouldClose: true },
+  invoker,
+  env,
+);
+console.log("Unstake transaction:", await sendInstructions(unstakeInstructions));
+```
+
+## Why use the composable builders
+
+- Raw Anchor instructions lose SDK PDA derivation, ATA checks, and reward-entry wiring; without a stake and reward entry, nothing accrues.
+- The closest alternative, `SolanaStakingClient`, sends high-level writes immediately, so you lose inspection, custom fee payers, batching, and multi-sig control.
+
+## RPC cost, cluster, and limits
+
+- Builders can read RPC accounts while resolving them; pass explicit nonces to skip `.all()` scans. See [What hits the network](#what-hits-the-network) for exact reads and `prepare*` rules.
+- Examples use devnet; program IDs match across clusters, so for mainnet switch `ICluster` and the RPC URL.
+- Dynamic pools have no `clawback`; fixed clawback needs expiry plus a 7 day delay, `unstake` needs the stake pool mint ATA, and `updateRewardPool` is client only. Unverified: the delay and governor vote rule come from README/type comments.
+
+## Reference: accounts, parameters, and client methods
+
+Signatures and parameter types are in the [API reference](/docs/api/staking).
+
+### Stake pool
+
+A stake pool (`StakePool`) sets the staking terms for one token mint: `mint`, `maxWeight`, `minDuration`, `maxDuration`, and the optional fields `permissionless`, `freezeStakeMint`, `unstakePeriod`, `maxTotalStakeCumulative`, `expiryTs`, and `autoUnstake` (`CreateStakePoolArgs`). `deriveStakePoolPDA` derives its address. One Stake Pool can have N Reward Pools, with a limit of 255 Reward Pools per single token mint for a stake pool.
+
+### Reward pool (fixed and dynamic)
+
+A reward pool (`RewardPool`) has a back-reference to a stake pool and tracks rewards for a reward mint. The Reward Pools Program has fixed and dynamic variants. A fixed Reward Pool is created with `rewardAmount`, `rewardPeriod`, `permissionless`, `lastClaimPeriodOpt`, and `nonce` (`CreateRewardPoolArgs`); only a fixed Reward Pool supports `clawback` after the stake pool expires. `createFundedStakePool` fixes the reward pool nonce to `0`, maps `rewardPoolPermissionless` to `permissionless` (default `false`), and maps `lastClaimPeriod` to `lastClaimPeriodOpt` (default `null`). A dynamic Reward Pool adds `claimPeriod`, `claimStartTs`, and `governor` (`CreateDynamicRewardPoolArgs`), and `createContinuousStakePool` pairs it with a fund delegate schedule (`fundDelegate: { startTs, period, expiryTs }`). For dynamic pools, `rewardPoolNonce` defaults to `0` and `rewardPoolPermissionless` defaults to `false`.
+
+### Governor and vote
+
+A dynamic reward pool can set an optional `governor` account of the same stake pool. The governor is passed to the dynamic pool creation instruction as `governor ?? null`. When a dynamic pool has a governor, claims require a vote on the governor's active proposal. `ClaimRewardPoolRef` adds optional `rewardPool`, `governor`, and `vote` fields to `RewardPoolRef`. The composable `claimRewards` dynamic branch passes `governor` and `vote` to the dynamic claim instruction (null when omitted). The client's `prepareClaimRewardsInstructions` applies `governor` and `vote` (`vote ?? null`) only on the dynamic reward program path, and fetches the governor from the reward pool account when `governor` is omitted. `RewardPoolRef`, which `stake` accepts, has no `governor` or `vote` fields.
+
+### Stake entry
+
+A stake entry (`StakeEntry`) is a PDA that stores information about a current stake, its duration, and rewards structure. `deriveStakeEntryPDA` derives it from the stake pool, authority, and nonce. The entry records fields such as `nonce`, `amount`, `duration`, `effectiveAmount`, `createdTs`, `closedTs`, and `unstakeTs`; `unstakeTs` is documented as the timestamp when unstake was requested and is used when `unstake_period` is set.
+
+### Reward entry
+
+A reward entry (`RewardEntry`) is a PDA that stores claim information and time-bound parameters for a stake entry and reward pool. `deriveRewardEntryPDA` derives it under the matching reward program. Create a reward entry for every reward pool before claiming, ideally when staking: without a reward entry the pool cannot properly track reward distribution. `stake` creates entries for the pools you pass in `rewardPools`; a fixed-pool `claimRewards` call creates a missing entry, while a dynamic claim needs an existing one.
+
+### Lifecycle operations and constraints
+
+<Steps>
+<Step>
+
+### Create a pool
+
+Use `createFundedStakePool` for a stake pool plus a fixed reward pool funded once at creation. Use `createContinuousStakePool` for a stake pool plus a dynamic reward pool and a fund delegate that funds the pool on a schedule.
+
+Both functions accept either new stake pool creation fields (`mint`, `maxWeight`, `minDuration`, `maxDuration`, and the optional `CreateStakePoolArgs` fields, with optional `nonce`) or an existing pool address as `{ stakePool }`. Each returns `instructionGroups`; send each group as its own transaction, in order.
+
+</Step>
+<Step>
+
+### Fund more rewards
+
+`fundRewardPool` tops up an existing fixed or dynamic reward pool. For a dynamic pool, set `rewardPoolType: "dynamic"`; it defaults to `"fixed"`. `feeValue` defaults to null.
+
+</Step>
+<Step>
+
+### Stake
+
+`stake` deposits `amount` for `duration` and returns the instructions to send. Pass `rewardPools` to create a reward entry for each listed pool; `rewardPoolType` defaults to `"fixed"`. When `nonce` is omitted, the wrapper picks the first free stake entry nonce.
+
+</Step>
+<Step>
+
+### Claim rewards
+
+`claimRewards` claims rewards for each entry in `rewardPools`. For a fixed pool it creates the reward entry when none exists, then claims. For a dynamic pool it uses the dynamic reward program and needs an existing reward entry. `rewardPoolType` defaults to `"fixed"`.
+
+</Step>
+<Step>
+
+### Unstake
+
+`unstake` withdraws a stake identified by `stakePool`, `stakePoolMint`, and `nonce`. It builds the stake pool program's `unstake(shouldClose)` instruction with the stake pool mint ATA as the destination, so that ATA must exist. `shouldClose: true` also closes the entry and returns the rent; with `shouldClose: false` (the default), close the entry afterwards with `SolanaStakingClient.closeStakeEntry`.
+
+`requestUnstake` takes only the `stakeEntry` address and builds the `requestUnstake` instruction. It creates no token accounts and closes no reward entries. The stake entry's `unstakeTs` field is documented as the timestamp when unstake was requested and is used when `unstake_period` is set on the stake pool.
+
+To unstake and claim, call `claimRewards` first, then `unstake` with `shouldClose: false`. To unstake and close, call `unstake` with `shouldClose: true`.
+
+</Step>
+<Step>
+
+### Clawback
+
+`clawbackRewards` recovers tokens left in an expired fixed reward pool. Only an expired fixed reward pool supports clawback; dynamic reward pools do not. The program enforces a 7 day delay after `stakePool.expiryTs`, then transfers the remaining reward tokens to the authority's ATA for the reward mint and closes the reward vault.
+
+</Step>
+</Steps>
+
+### Composable API setup and function reference
+
+Import the helpers from `@streamflow/staking/solana/api`. A function that fits in one transaction returns an `InstructionResult`. A function that can span several transactions returns an `InstructionGroupsResult`; send each instruction group as a separate transaction in order.
+
+The following setup defines `Invoker` and the staking `Env` once for the reference call snippets; each snippet reuses `invoker` and `env`.
+
+```ts
+import { Connection, Keypair } from "@solana/web3.js";
+import BN from "bn.js";
+
+import { ICluster, type Invoker } from "@streamflow/common";
+import {
+  claimRewards,
+  clawbackRewards,
+  createContinuousStakePool,
+  createFundedStakePool,
+  fundRewardPool,
+  requestUnstake,
+  stake,
+  unstake,
+  type ClaimRewardPoolRef,
+  type ClawbackRewardsParams,
+  type ContinuousRewards,
+  type CreateContinuousStakePoolParams,
+  type CreateFundedStakePoolParams,
+  type Env,
+  type FundDelegateSchedule,
+  type FundedRewards,
+  type FundRewardPoolParams,
+  type IClaimRewardsParams,
+  type IRequestUnstakeParams,
+  type IStakeParams,
+  type IUnstakeParams,
+  type RewardPoolRef,
+} from "@streamflow/staking/solana/api";
+
+const invoker: Invoker = Keypair.generate();
+const connection = new Connection("https://api.mainnet-beta.solana.com", "confirmed");
+const env: Env = {
+  connection,
+  cluster: ICluster.Mainnet,
+};
+```
+
+### `createFundedStakePool`
+
+`createFundedStakePool` creates the stake pool, the fixed reward pool at nonce 0, and the fund group. To add the reward pool and funding to an existing stake pool, pass `{ stakePool }` instead of creation fields.
+
+```ts
+const { instructionGroups, stakePool, rewardPool } = await createFundedStakePool(
+  {
+    mint: "StakeMintAddress...",
+    nonce: 0, // optional; omit to look up a free nonce through searchStakePools
+    maxWeight: new BN(1_000_000_000), // 1x weight (SCALE_PRECISION_FACTOR of 1e9)
+    minDuration: new BN(86_400), // 1 day, in seconds
+    maxDuration: new BN(31_536_000), // 365 days, in seconds
+    rewardMint: "RewardMintAddress...",
+    // amounts are in the mint's base units (divide by 10^decimals for the token amount)
+    rewardAmount: new BN(1_000_000),
+    rewardPeriod: new BN(86_400), // 1 day, in seconds
+    amount: new BN(1_000_000_000),
+  },
+  invoker,
+  env,
+);
+```
+
+`createFundedStakePool` always creates the fixed reward pool at nonce `0`, including when you pass an existing `stakePool` reference. `rewardPoolPermissionless` maps to the reward pool's `permissionless` flag and defaults to `false`. `lastClaimPeriod` maps to `lastClaimPeriodOpt` and defaults to `null`.
+
+### `createContinuousStakePool`
+
+`createContinuousStakePool` creates the stake pool, the dynamic reward pool, and its fund delegate. It does not call the fund pool builder; fund the reward pool through the fund delegate's token account or manually with `fundRewardPool`.
+
+```ts
+const { instructionGroups, stakePool, rewardPool, fundDelegate, fundDelegateTokenAccount } =
+  await createContinuousStakePool(
+    {
+      mint: "StakeMintAddress...",
+      nonce: 0, // optional; omit to look up a free nonce through searchStakePools
+      maxWeight: new BN(1_000_000_000), // 1x weight (SCALE_PRECISION_FACTOR of 1e9)
+      minDuration: new BN(86_400), // 1 day, in seconds
+      maxDuration: new BN(31_536_000), // 365 days, in seconds
+      rewardMint: "RewardMintAddress...",
+      rewardPoolNonce: 0, // optional, defaults to 0
+      fundDelegate: {
+        startTs: new BN(1_735_689_600), // 2025-01-01 00:00 UTC (unix seconds)
+        period: new BN(86_400), // 1 day, in seconds
+        expiryTs: new BN(1_767_225_600), // 2026-01-01 00:00 UTC (unix seconds)
+      },
+    },
+    invoker,
+    env,
+  );
+```
+
+`rewardPoolNonce` defaults to `0` and sets the dynamic reward pool nonce. `rewardPoolPermissionless` defaults to `false` and maps to the dynamic pool's `permissionless` flag. `governor` is optional; see [Governor and vote](#governor-and-vote).
+
+`fundDelegate` sets the funding schedule: tokens stream into the pool from `startTs` to `expiryTs` every `period`. The fund delegate is a PDA, and `fundDelegateTokenAccount` is its associated token account for the reward mint, derived with `getAssociatedTokenAddressSync(mintPk, fundDelegate, true, tokenProgramId)`.
+
+### `fundRewardPool`
+
+`fundRewardPool` tops up an existing fixed or dynamic reward pool and returns one instruction group.
+
+It takes `stakePool`, `rewardMint`, `nonce`, `amount`, optional `tokenProgramId`, `rewardPoolType` (defaults `"fixed"`), and `feeValue` (defaults null); `stakePoolMint` is a deprecated field that `fund_pool` does not read.
+
+```ts
+const { instructionGroups, stakePool } = await fundRewardPool(
+  {
+    stakePool: "StakePoolAddress...",
+    rewardMint: "RewardMintAddress...",
+    nonce: 0,
+    // amounts are in the mint's base units (divide by 10^decimals for the token amount)
+    amount: new BN(1_000_000_000),
+    rewardPoolType: "fixed",
+  },
+  invoker,
+  env,
+);
+```
+
+### `stake`
+
+`stake` returns instructions that create any missing stake-pool and stake-mint ATAs, stake the amount, and create a reward entry for each pool in `rewardPools`.
+
+| Field            | Type                             | Description                                                                                                                                                                                                 |
+| ---------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stakePool`      | `string \| PublicKey`            | Stake pool address.                                                                                                                                                                                         |
+| `stakePoolMint`  | `string \| PublicKey`            | Stake pool token mint. Checked for the stake pool mint ATA and used in the stake instruction.                                                                                                               |
+| `amount`         | `BN`                             | Amount to stake.                                                                                                                                                                                            |
+| `duration`       | `BN`                             | Stake duration.                                                                                                                                                                                             |
+| `nonce`          | `number` (optional)              | Stake entry nonce. When omitted, the wrapper picks the next free nonce from `searchStakeEntries`.                                                                                                           |
+| `tokenProgramId` | `string \| PublicKey` (optional) | Token program; defaults to SPL Token and is also the default for `rewardPools` entries.                                                                                                                     |
+| `rewardPools`    | `RewardPoolRef[]` (optional)     | Reward pools to create reward entries for. Each entry takes `mint`, `nonce`, optional `tokenProgramId` (defaults to the stake call's `tokenProgramId`), and optional `rewardPoolType` (defaults `"fixed"`). |
+
+```ts
+const { instructions } = await stake(
+  {
+    stakePool: "StakePoolAddress...",
+    stakePoolMint: "StakePoolMintAddress...",
+    // amounts are in the mint's base units (divide by 10^decimals for the token amount)
+    amount: new BN(1_000_000),
+    duration: new BN(2_592_000), // 30 days, in seconds
+    nonce: 0, // optional; omit to look up the next free stake entry nonce
+    rewardPools: [{ mint: "RewardMintAddress...", nonce: 0, rewardPoolType: "fixed" }],
+  },
+  invoker,
+  env,
+);
+```
+
+### `claimRewards`
+
+`claimRewards` claims rewards for each pool in `rewardPools`. For a fixed pool it creates a missing reward entry before claiming; a dynamic claim uses the dynamic program and needs an existing reward entry.
+
+| Field                | Type                             | Description                                                                                                                                           |
+| -------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stakePool`          | `string \| PublicKey`            | Stake pool address.                                                                                                                                   |
+| `stakePoolMint`      | `string \| PublicKey`            | Stake pool mint.                                                                                                                                      |
+| `depositNonce`       | `number`                         | Stake entry nonce; used to derive the stake entry PDA.                                                                                                |
+| `rewardPools`        | `ClaimRewardPoolRef[]`           | Reward pools to claim. Each entry extends `RewardPoolRef` with optional `rewardPool`, `governor`, and `vote`; `rewardPoolType` defaults to `"fixed"`. |
+| `tokenProgramId`     | `string \| PublicKey` (optional) | Default token program for reward mints; a reward pool entry's `tokenProgramId` overrides it; defaults to SPL Token.                                   |
+| `allowOwnerOffCurve` | `boolean` (optional)             | Passed to `getAssociatedTokenAddressSync` for the dynamic claim destination ATA; defaults to `false`.                                                 |
+
+For a fixed pool, `claimRewards` derives the reward pool from `stakePool`, `mint`, and `nonce`, checks for an existing reward entry, creates one when missing, and builds the claim instruction. For a dynamic pool, it uses `rewardPool` when provided or derives it from `stakePool`, `mint`, and `nonce`, then builds the claim instruction on the dynamic program using `governor` and `vote` (null when omitted). A dynamic claim needs an existing reward entry.
+
+```ts
+const { instructions } = await claimRewards(
+  {
+    stakePool: "StakePoolAddress...",
+    stakePoolMint: "StakePoolMintAddress...",
+    depositNonce: 0,
+    rewardPools: [{ mint: "RewardMintAddress...", nonce: 0, rewardPoolType: "fixed" }],
+  },
+  invoker,
+  env,
+);
+```
+
+### `unstake`
+
+`unstake` builds the `unstake(shouldClose)` instruction. `shouldClose` defaults to `false`.
+
+| Field            | Type                             | Description                                                                       |
+| ---------------- | -------------------------------- | --------------------------------------------------------------------------------- |
+| `stakePool`      | `string \| PublicKey`            | Stake pool address.                                                               |
+| `stakePoolMint`  | `string \| PublicKey`            | Stake pool mint; the destination ATA is derived from it, and that ATA must exist. |
+| `nonce`          | `number`                         | Stake entry nonce.                                                                |
+| `tokenProgramId` | `string \| PublicKey` (optional) | Token program; defaults to SPL Token.                                             |
+| `shouldClose`    | `boolean` (optional)             | When `true`, closes the stake entry and returns the rent; defaults to `false`.    |
+
+```ts
+const { instructions } = await unstake(
+  {
+    stakePool: "StakePoolAddress...",
+    stakePoolMint: "StakePoolMintAddress...",
+    nonce: 0,
+    shouldClose: false,
+  },
+  invoker,
+  env,
+);
+```
+
+### `requestUnstake`
+
+`requestUnstake` builds the `requestUnstake` instruction for a stake entry. It creates no token accounts and closes no reward entries.
+
+| Field        | Type                  | Description                                                                                                  |
+| ------------ | --------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `stakeEntry` | `string \| PublicKey` | Stake entry PDA. The helper builds the stake pool `requestUnstake` instruction for the invoker as authority. |
+
+```ts
+const { instructions } = await requestUnstake({ stakeEntry: "StakeEntryAddress..." }, invoker, env);
+```
+
+### `clawbackRewards`
+
+`clawbackRewards` builds the clawback instruction for an expired fixed reward pool.
+
+```ts
+const { instructionGroups, stakePool } = await clawbackRewards(
+  {
+    stakePool: "StakePoolAddress...",
+    stakePoolMint: "StakePoolMintAddress...",
+    nonce: 0,
+    rewardMint: "RewardMintAddress...",
+  },
+  invoker,
+  env,
+);
+```
+
+### `updateRewardPool` (client only)
+
+The composable API has no reward-pool update function. Call `SolanaStakingClient.updateRewardPool(data, { invoker })`, which builds and sends the transaction. `data` takes `stakePool`, `rewardPool`, `rewardAmount`, and `rewardPeriod`; `rewardAmount` and `rewardPeriod` accept `BN` or `null`. When you need the instructions without sending, use `client.prepareUpdateRewardPoolInstructions(data, { invoker })`. The builder calls `updatePool(rewardAmount, rewardPeriod)` on the fixed reward pool program with accounts `stakePool`, `authority`, and `rewardPool`.
+
+```ts
+import { Keypair } from "@solana/web3.js";
+import BN from "bn.js";
+
+import { ICluster } from "@streamflow/common";
+import { SolanaStakingClient } from "@streamflow/staking";
+
+const invoker = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(process.env.KEYPAIR!)));
+const client = new SolanaStakingClient({
+  clusterUrl: "https://api.devnet.solana.com",
+  cluster: ICluster.Devnet,
+});
+
+const { txId } = await client.updateRewardPool(
+  {
+    stakePool: "StakePoolAddress...",
+    rewardPool: "RewardPoolAddress...",
+    // amounts are in the mint's base units (divide by 10^decimals for the token amount)
+    rewardAmount: new BN(1_000_000),
+    rewardPeriod: new BN(86_400), // 1 day, in seconds
+  },
+  { invoker },
+);
+```
+
+### Client methods and one-call execution
+
+`SolanaStakingClient` high-level write methods build, sign, and submit in one call. `stakeAndCreateEntries` stakes into a pool and creates reward entries for the passed pools; `unstakeAndClaim` claims rewards, unstakes, and closes the entries (`packages/staking/solana/client.ts:336-344,468-505,527-551`).
+
+| Method                                                  | Purpose                                          |
+| ------------------------------------------------------- | ------------------------------------------------ |
+| `stake()` / `stakeAndCreateEntries()`                   | Stake tokens, optionally creating reward entries |
+| `unstake()` / `unstakeAndClaim()` / `unstakeAndClose()` | Exit a staking position                          |
+| `createRewardPool()` / `fundPool()`                     | Create or fund a reward pool                     |
+| `claimRewards()`                                        | Claim accrued rewards                            |
+| `clawback()`                                            | Recover undistributed funds from a reward pool   |
+| `updateRewardPool()`                                    | Modify reward pool parameters                    |
+
+```ts
+import { Keypair } from "@solana/web3.js";
+import BN from "bn.js";
+
+import { ICluster } from "@streamflow/common";
+import { SolanaStakingClient } from "@streamflow/staking";
+
+const invoker = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(process.env.KEYPAIR!)));
+const client = new SolanaStakingClient({
+  clusterUrl: "https://api.mainnet-beta.solana.com",
+  cluster: ICluster.Mainnet,
+});
+
+const { txId: stakeTxId } = await client.stakeAndCreateEntries(
+  {
+    stakePool: "StakePoolAddress...",
+    stakePoolMint: "StakePoolMintAddress...",
+    nonce: 0,
+    // amounts are in the mint's base units (divide by 10^decimals for the token amount)
+    amount: new BN(1_000_000),
+    duration: new BN(30 * 86_400), // 30 days, in seconds
+    rewardPools: [{ mint: "RewardMintAddress...", nonce: 0, rewardPoolType: "fixed" }],
+  },
+  { invoker },
+);
+
+const { txId: unstakeTxId } = await client.unstakeAndClaim(
+  {
+    stakePool: "StakePoolAddress...",
+    stakePoolMint: "StakePoolMintAddress...",
+    nonce: 0,
+    rewardPools: [{ mint: "RewardMintAddress...", nonce: 0, rewardPoolType: "fixed" }],
+  },
+  { invoker },
+);
+```
+
+### What hits the network
+
+- Builders that call Anchor `.instruction()` with a partial account list read the referenced accounts over RPC to resolve the missing ones. This applies to `unstake` (2 account reads with fixtures), `requestUnstake` (1 read; Anchor resolves `stakePool` from the entry), `clawbackRewards` (1 read; the resolver still needs `stakePool` and `vault`), and the client `prepareStakeInstructions`, `prepareCloseStakeEntryInstructions`, `prepareUnstakeInstructions`, and `prepareClawbackInstructions` (1, 1, 2, and 1 reads respectively).
+- Pool creation builders pass every account and read nothing. `createContinuousStakePool` makes 0 RPC reads when you pass an existing `stakePool` reference or `mint` with an explicit `nonce`; its stake pool creation builder, dynamic reward pool builder, and fund delegate builder only derive PDAs and build instructions.
+- `createFundedStakePool` and `fundRewardPool` both call the fund pool builder, which reads the invoker's fee value with `getFeeValueIfExists` and checks or creates the treasury ATA with `checkOrCreateAtaBatch` when the fee requires it (2 reads with fixtures).
+- `createContinuousStakePool` and `createFundedStakePool` call `searchStakePools` when they create a new stake pool without a `nonce`, because `findFreeStakePoolNonce` scans existing stake pools and calls Anchor `.all()`.
+- `stake` calls `checkOrCreateAtaBatch` for the stake pool mint and the stake mint, then makes one Anchor account-resolution read (3 reads with fixtures). When `nonce` is omitted, `findNextFreeNonce` calls `searchStakeEntries`, which uses Anchor `.all()`.
+- `claimRewards` checks or creates the reward mint ATA with `checkOrCreateAtaBatch` for each reward pool. For fixed pools it also calls `searchRewardEntries` (Anchor `.all()`) to decide whether to create a missing reward entry, then makes one Anchor account-resolution read (3 reads with fixtures). The dynamic branch builds its claim instruction directly.
+- To avoid the `.all()` lookups, pass an explicit `nonce` to `createFundedStakePool`, `createContinuousStakePool`, or `stake`, or pass an existing `stakePool` reference to the two pool-creation helpers.
+
+On `SolanaStakingClient`, non-`prepare*` mutating methods send a transaction. `prepareCreateStakePoolInstructions`, `prepareCreateRewardPoolInstructions`, `prepareCreateDynamicRewardPoolInstructions` when `governor` is passed, and `prepareUpdateRewardPoolInstructions` make 0 RPC reads. The other `prepare*` methods can call RPC: `prepareStakeInstructions`, `prepareCloseStakeEntryInstructions`, `prepareUnstakeInstructions`, and `prepareClawbackInstructions` hit Anchor account resolution because the builder does not pass the stake entry, stake pool, or reward pool accounts explicitly; `prepareClaimRewardsInstructions` fetches the reward pool account for a dynamic pool when `governor` is omitted; `prepareFundPoolInstructions` reads the fee value and checks the treasury ATA; `prepareCreateFundDelegateInstructions` fetches the reward pool when `mint` is omitted; and `prepareSeedStakeInstructions` checks ATAs and wraps native SOL when needed.
+
+## Links
+
+- [Staking package README](https://github.com/streamflow-finance/js-sdk/blob/master/packages/staking/README.md)
+- [examples/staking-ts-esm-unbundled](https://github.com/streamflow-finance/js-sdk/tree/22cacbe3a6f16c78088d80299c76b13e3c5cb519/examples/staking-ts-esm-unbundled)
+- [API reference](/docs/api/staking)
+- [Claim and stake](/docs/core-concepts/staking/guides/claim-and-stake)
+- [Withdraw and stake](/docs/core-concepts/staking/guides/withdraw-and-stake)
+- [Stake after swap](/docs/core-concepts/staking/guides/stake-after-swap)
+- [Restake](/docs/core-concepts/staking/guides/restake)
