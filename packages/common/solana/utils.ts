@@ -170,6 +170,7 @@ export function createVersionedTransaction(
 
 /**
  * Throws when `publicKey` is missing or not a valid public key.
+ * Callers that pass the signer itself on narrow it with `assertHasPublicKey` instead.
  */
 export function normalizeInvoker(invoker: Invoker): { publicKey: PublicKey } {
   const { publicKey } = invoker;

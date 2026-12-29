@@ -1,3 +1,5 @@
+import type { PublicKey } from "@solana/web3.js";
+
 const prefix = "Assertion failed";
 /**
  * Throws when `condition` is falsy. A function message may return an `Error`, which is thrown as is;
@@ -18,3 +20,14 @@ export const invariant: (condition: any, message?: string | (() => string | Erro
   const value: string = provided ? `${prefix}: ${provided}` : prefix;
   throw new Error(value);
 };
+
+/**
+ * Narrows a wallet-like value to one that has a public key, for callers that pass the signer itself on.
+ * Throws when the key is missing. Callers that only need the public key use `normalizeInvoker` instead.
+ */
+export function assertHasPublicKey<T extends { publicKey?: PublicKey | null }>(
+  value: T,
+  message?: string | (() => string),
+): asserts value is T & { publicKey: PublicKey } {
+  invariant(value.publicKey, message ?? "publicKey is missing");
+}
