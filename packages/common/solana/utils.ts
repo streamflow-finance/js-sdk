@@ -34,13 +34,15 @@ import {
   type Account,
   type AtaParams,
   type ConfirmationParams,
+  type Invoker,
   type ITransactionExt,
   type ThrottleParams,
   type TransactionExecutionParams,
   TransactionFailedError,
 } from "./types.js";
 import { sleep } from "../lib/utils.js";
-import { assertHasPublicKey, invariant } from "../lib/assertions.js";
+import { invariant } from "../lib/assertions.js";
+import { pk } from "./lib/public-key.js";
 import type { PartnerOracle } from "./descriptor/partner_oracle.js";
 import PartnerOracleIDL from "./descriptor/idl/partner_oracle.json";
 
@@ -164,6 +166,16 @@ export function createVersionedTransaction(
   }
 
   return tx;
+}
+
+/**
+ * Throws when `publicKey` is missing or not a valid public key.
+ * Callers that pass the signer itself on narrow it with `assertHasPublicKey` instead.
+ */
+export function normalizeInvoker(invoker: Invoker): { publicKey: PublicKey } {
+  const { publicKey } = invoker;
+  invariant(publicKey, "Invoker's PublicKey is not available, check passed wallet adapter!");
+  return { publicKey: pk(publicKey) };
 }
 
 export async function signTransaction<T extends Transaction | VersionedTransaction>(
@@ -540,11 +552,11 @@ export async function checkOrCreateAtaBatch(
   connection: Connection,
   owners: PublicKey[],
   mint: PublicKey,
-  invoker: { publicKey: PublicKey | null },
+  invoker: Invoker,
   programId?: PublicKey,
   payer?: PublicKey,
 ): Promise<TransactionInstruction[]> {
-  assertHasPublicKey(invoker, "Invoker's PublicKey is not available, check passed wallet adapter!");
+  const { publicKey } = normalizeInvoker(invoker);
   const ixs: TransactionInstruction[] = [];
   if (!programId) {
     programId = (await getMintAndProgram(connection, mint)).tokenProgramId;
@@ -557,9 +569,7 @@ export async function checkOrCreateAtaBatch(
   const response = await connection.getMultipleAccountsInfo(atas);
   for (let i = 0; i < response.length; i++) {
     if (!response[i]) {
-      ixs.push(
-        createAssociatedTokenAccountInstruction(payer ?? invoker.publicKey, atas[i]!, owners[i]!, mint, programId),
-      );
+      ixs.push(createAssociatedTokenAccountInstruction(payer ?? publicKey, atas[i]!, owners[i]!, mint, programId));
     }
   }
   return ixs;

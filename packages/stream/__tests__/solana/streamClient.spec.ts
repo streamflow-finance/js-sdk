@@ -340,6 +340,44 @@ describe("SolanaStreamClient Transaction Builders", async () => {
       expect(result).toHaveProperty("context");
       expect(mockCalculateTotalAmountToDeposit).toHaveBeenCalledWith(mockData.amount, 0.19);
     });
+
+    test("accepts a string sender publicKey with the same accounts as the PublicKey form", async () => {
+      const sender = createTestPublicKey(31);
+      const metadata = createTestPublicKey(32);
+      const data = {
+        recipient: createTestPublicKey(33).toBase58(),
+        amount: new BN(1000),
+        tokenId: new PublicKey("So11111111111111111111111111111111111111112").toBase58(),
+        name: "Sender form",
+        cliffAmount: new BN(100),
+        amountPerPeriod: new BN(50),
+        period: 86400,
+        start: 10,
+        cliff: 10,
+        cancelableBySender: true,
+        cancelableByRecipient: false,
+        transferableBySender: true,
+        transferableByRecipient: false,
+        canTopup: true,
+        automaticWithdrawal: false,
+        withdrawalFrequency: 0,
+        canPause: false,
+        canUpdateRate: false,
+      };
+
+      const fromPublicKey = await instance.prepareCreateLinearStreamInstructions(data, {
+        sender: { publicKey: sender },
+        metadataPubKeys: [metadata],
+      });
+      const fromString = await instance.prepareCreateLinearStreamInstructions(data, {
+        sender: { publicKey: sender.toBase58() },
+        metadataPubKeys: [metadata],
+      });
+
+      const accountsOf = (ixs: typeof fromPublicKey.ixs) =>
+        ixs.map((ix) => ix.keys.map((key) => [key.pubkey.toBase58(), key.isSigner, key.isWritable]));
+      expect(accountsOf(fromString.ixs)).toEqual(accountsOf(fromPublicKey.ixs));
+    });
   });
 
   describe("native SOL wrap fee", () => {
@@ -1140,7 +1178,7 @@ describe("SolanaStreamClient Transaction Builders", async () => {
 
       // Act & Assert
       await expect(instance.create(mockData, mockExtParams)).rejects.toThrow(
-        "Sender's PublicKey is not available, check passed wallet adapter!",
+        "Invoker's PublicKey is not available, check passed wallet adapter!",
       );
     });
   });

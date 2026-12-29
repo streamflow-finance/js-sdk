@@ -1,9 +1,9 @@
 import BN from "bn.js";
-import { httpError, toBN, type AmountLike } from "@streamflow/common";
+import { httpError, normalizeInvoker, toBN, type AmountLike, type Invoker } from "@streamflow/common";
 
-import { type IClaimData, type IInteractExt } from "../types.js";
-import type { Env, InstructionResult, Invoker } from "./types.js";
-import { createClientFromEnv, DEFAULT_AIRDROP_API_URL, normalizeInvoker, resolveInvokerPublicKey } from "./types.js";
+import type { IClaimData } from "../types.js";
+import type { Env, InstructionResult } from "./types.js";
+import { createClientFromEnv, DEFAULT_AIRDROP_API_URL } from "./types.js";
 
 /**
  * Claim inputs. Pass `proof` with the amounts, or omit `proof` to fetch all three for `claimantAddress`.
@@ -72,7 +72,7 @@ async function buildClaimData(params: ClaimAirdropParams, invoker: Invoker, env:
     };
   }
 
-  const claimantAddress = params.claimantAddress ?? resolveInvokerPublicKey(invoker).toBase58();
+  const claimantAddress = params.claimantAddress ?? normalizeInvoker(invoker).publicKey.toBase58();
   const claimant = await fetchClaimant(params.distributorAddress, claimantAddress, env);
   const amountUnlocked = new BN(claimant.amountUnlocked);
   const amountLocked = new BN(claimant.amountLocked);
@@ -93,11 +93,10 @@ async function buildClaimData(params: ClaimAirdropParams, invoker: Invoker, env:
  */
 export async function claimAirdrop(params: ClaimAirdropParams, invoker: Invoker, env: Env): Promise<InstructionResult> {
   const client = createClientFromEnv(env);
-  const normalizedInvoker = normalizeInvoker(invoker);
-  const data = await buildClaimData(params, normalizedInvoker, env);
+  const data = await buildClaimData(params, invoker, env);
 
   const ixs = await client.prepareClaimInstructions(data, {
-    invoker: normalizedInvoker as IInteractExt["invoker"],
+    invoker,
   });
 
   return { instructions: ixs };

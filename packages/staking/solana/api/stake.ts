@@ -1,11 +1,11 @@
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { type PublicKey } from "@solana/web3.js";
-import { checkOrCreateAtaBatch, invariant, pk } from "@streamflow/common";
+import { checkOrCreateAtaBatch, normalizeInvoker, pk, type Invoker } from "@streamflow/common";
 import type BN from "bn.js";
 
 import { type SolanaStakingClient } from "../client.js";
 import { deriveStakeMintPDA } from "../lib/derive-accounts.js";
-import { createClientFromEnv, type Env, type InstructionResult, type Invoker, type RewardPoolRef } from "./types.js";
+import { createClientFromEnv, type Env, type InstructionResult, type RewardPoolRef } from "./types.js";
 
 export interface IStakeParams {
   stakePool: string | PublicKey;
@@ -39,8 +39,7 @@ async function findNextFreeNonce(
  */
 export async function stake(params: IStakeParams, invoker: Invoker, env: Env): Promise<InstructionResult> {
   const client = createClientFromEnv(env);
-  const authority = invoker.publicKey;
-  invariant(authority, "Invoker publicKey is not available");
+  const authority = normalizeInvoker(invoker).publicKey;
   const stakePool = pk(params.stakePool);
   const stakePoolMint = pk(params.stakePoolMint);
   const tokenProgramId = pk(params.tokenProgramId ?? TOKEN_PROGRAM_ID);
@@ -56,7 +55,7 @@ export async function stake(params: IStakeParams, invoker: Invoker, env: Env): P
 
   const extParams = { invoker };
 
-  const { ixs: stakeInstructions } = await client.prepareStakeInstructions(
+  const { ixs } = await client.prepareStakeAndCreateEntriesInstructions(
     {
       stakePool,
       stakePoolMint,
@@ -64,28 +63,15 @@ export async function stake(params: IStakeParams, invoker: Invoker, env: Env): P
       amount: params.amount,
       duration: params.duration,
       tokenProgramId,
+      rewardPools: (params.rewardPools ?? []).map((rewardPool) => ({
+        mint: pk(rewardPool.mint),
+        nonce: rewardPool.nonce,
+        tokenProgramId: pk(rewardPool.tokenProgramId ?? tokenProgramId),
+        rewardPoolType: rewardPool.rewardPoolType ?? "fixed",
+      })),
     },
     extParams,
   );
 
-  const rewardEntryInstructions = (
-    await Promise.all(
-      (params.rewardPools ?? []).map((rewardPool) =>
-        client.prepareCreateRewardEntryInstructions(
-          {
-            stakePool,
-            stakePoolMint,
-            rewardMint: pk(rewardPool.mint),
-            depositNonce: nonce,
-            rewardPoolNonce: rewardPool.nonce,
-            tokenProgramId: pk(rewardPool.tokenProgramId ?? tokenProgramId),
-            rewardPoolType: rewardPool.rewardPoolType ?? "fixed",
-          },
-          extParams,
-        ),
-      ),
-    )
-  ).flatMap(({ ixs }) => ixs);
-
-  return { instructions: [...tokenAccountInstructions, ...stakeInstructions, ...rewardEntryInstructions] };
+  return { instructions: [...tokenAccountInstructions, ...ixs] };
 }

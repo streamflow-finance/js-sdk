@@ -10,7 +10,14 @@ import {
   Keypair,
   clusterApiUrl,
 } from "@solana/web3.js";
-import { ContractError, ICluster, invariant, getBN, type ITransactionResult } from "@streamflow/common";
+import {
+  ContractError,
+  ICluster,
+  invariant,
+  getBN,
+  type IInteractExt,
+  type ITransactionResult,
+} from "@streamflow/common";
 import {
   buildSendThrottler,
   checkOrCreateAtaBatch,
@@ -43,7 +50,6 @@ import { deriveDepositPDA, deriveLaunchpadPDA } from "./lib/derive-accounts.js";
 import {
   type DepositAccount,
   type Launchpad,
-  type IInteractExt,
   type ICreateLaunchpad,
   type IDeposit,
   type IClaimDeposits,

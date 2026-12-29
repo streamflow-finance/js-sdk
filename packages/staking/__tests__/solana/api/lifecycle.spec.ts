@@ -418,3 +418,35 @@ describe("lifecycle flow", () => {
     },
   );
 });
+
+describe("prepareStakeInstructions()", () => {
+  it("normalizes a string invoker publicKey into the staker accounts", async () => {
+    const STAKER = new PublicKey("GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB");
+    const client = makeClient();
+    const stakePoolProgram = client.programs.stakePoolProgram;
+    const stakeVault = pdaFromIdl(stakePoolProgram, "vault", { stakePool: STAKE_POOL });
+    const stakeMint = pdaFromIdl(stakePoolProgram, "stakeMint", { stakePool: STAKE_POOL });
+    vi.mocked(client.connection.getAccountInfo).mockResolvedValue({
+      executable: false,
+      lamports: 1_000_000_000,
+      owner: stakePoolProgram.programId,
+      data: await stakePoolProgram.coder.accounts.encode("stakePool", stakePoolData(stakeVault, stakeMint)),
+    });
+
+    const { ixs } = await client.prepareStakeInstructions(
+      {
+        stakePool: STAKE_POOL,
+        stakePoolMint: STAKE_POOL_MINT,
+        nonce: DEPOSIT_NONCE,
+        amount: new BN(AMOUNT),
+        duration: new BN(MIN_DURATION),
+      },
+      { invoker: { publicKey: STAKER.toBase58() } },
+    );
+
+    const decoded = decodeInstruction(client, "stakePoolProgram", ixs[0]!);
+    expect(decoded.name).toBe("stake");
+    expect(decoded.accounts.authority!.equals(STAKER)).toBe(true);
+    expect(decoded.accounts.payer!.equals(STAKER)).toBe(true);
+  });
+});

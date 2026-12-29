@@ -43,9 +43,9 @@ common/
 | Change Partner Oracle IDL | `solana/descriptor/partner_oracle.ts` |
 
 ## KEY EXPORTS
-- **Types**: `ICluster`, `ContractError`, `ITransactionExt`, `ITransactionResult`, `IPrepareResult`, `IInteractExt`, `ConfirmationParams`, `ThrottleParams`, `ComputePriceEstimate`, `ComputeLimitEstimate`
+- **Types**: `ICluster`, `ContractError`, `ITransactionExt`, `ITransactionResult`, `IPrepareResult`, `IPrepareExt`, `IInteractExt`, `Invoker`, `ConfirmationParams`, `ThrottleParams`, `ComputePriceEstimate`, `ComputeLimitEstimate`
 - **BN**: `getBN(value, decimals)`, `getNumberFromBN(value, decimals)`
-- **PublicKey**: `pk(key)` — canonical `string | PublicKey` → `PublicKey` normalizer (`solana/lib/public-key.ts`). Use this everywhere instead of writing custom helpers.
+- **PublicKey**: `pk(key)` — canonical `string | PublicKey` → `PublicKey` normalizer (`solana/lib/public-key.ts`). Use this everywhere instead of writing custom helpers. Throws `Assertion failed: Invalid public key input` (web3.js error in `cause`) on an invalid string.
 - **TX pipeline**: `prepareTransaction`, `signAndExecuteTransaction`, `executeTransaction`, `executeMultipleTransactions`, `simulateTransaction`
 - **ATA**: `ata()`, `ataBatchExist()`, `checkOrCreateAtaBatch()`, `createAtaBatch()`, `enrichAtaParams()`
 - **Compute**: `createAndEstimateTransaction()`, `prepareBaseInstructions()`

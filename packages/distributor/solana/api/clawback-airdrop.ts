@@ -1,6 +1,7 @@
-import { type IInteractExt } from "../types.js";
-import type { Env, InstructionResult, Invoker } from "./types.js";
-import { createClientFromEnv, normalizeInvoker } from "./types.js";
+import { type Invoker } from "@streamflow/common";
+
+import type { Env, InstructionResult } from "./types.js";
+import { createClientFromEnv } from "./types.js";
 
 export interface IClawbackAirdropParams {
   distributorAddress: string;
@@ -17,10 +18,7 @@ export async function clawbackAirdrop(
 ): Promise<InstructionResult> {
   const client = createClientFromEnv(env);
 
-  const ixs = await client.prepareClawbackInstructions(
-    { id: params.distributorAddress },
-    { invoker: normalizeInvoker(invoker) as IInteractExt["invoker"] },
-  );
+  const ixs = await client.prepareClawbackInstructions({ id: params.distributorAddress }, { invoker });
 
   return { instructions: ixs };
 }

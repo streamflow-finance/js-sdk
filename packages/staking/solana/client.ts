@@ -9,12 +9,13 @@ import {
   SystemProgram,
   type TransactionInstruction,
 } from "@solana/web3.js";
-import { ContractError, ICluster, type ITransactionResult, invariant } from "@streamflow/common";
+import { ContractError, ICluster, type ITransactionResult, invariant, type IInteractExt } from "@streamflow/common";
 import {
   buildSendThrottler,
   checkOrCreateAtaBatch,
   createAndEstimateTransaction,
   getFilters,
+  normalizeInvoker,
   pk,
   prepareBaseInstructions,
   prepareTransaction,
@@ -72,8 +73,9 @@ import type {
   DefaultFeeValueConfig,
   FeeValue,
   FundPoolArgs,
-  IInteractExt,
   IInteractWithAurhorityExt,
+  IPrepareInteractExt,
+  IPrepareInteractWithAurhorityExt,
   RewardEntry,
   RewardPool,
   SeedStakeArgs,
@@ -272,12 +274,11 @@ export class SolanaStakingClient {
       nonce,
       tokenProgramId = TOKEN_PROGRAM_ID,
     }: CreateStakePoolArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ) {
     const { stakePoolProgram } = this.programs;
-    const creator = extParams.invoker.publicKey;
+    const creator = normalizeInvoker(extParams.invoker).publicKey;
     const v2ParamsSet = maxTotalStakeCumulative !== undefined || expiryTs !== undefined || autoUnstake !== undefined;
-    invariant(creator, "Undefined invoker publicKey");
     const createInstruction = await (
       v2ParamsSet
         ? stakePoolProgram.methods.createPoolV2(
@@ -344,7 +345,7 @@ export class SolanaStakingClient {
 
   async prepareStakeAndCreateEntriesInstructions(
     data: StakeAndCreateEntriesArgs,
-    extParams: IInteractWithAurhorityExt,
+    extParams: IPrepareInteractWithAurhorityExt,
   ): Promise<{
     ixs: TransactionInstruction[];
   }> {
@@ -371,13 +372,12 @@ export class SolanaStakingClient {
 
   async prepareStakeInstructions(
     { nonce, amount, duration, stakePool, stakePoolMint, tokenProgramId = TOKEN_PROGRAM_ID }: StakeArgs,
-    extParams: IInteractWithAurhorityExt,
+    extParams: IPrepareInteractWithAurhorityExt,
   ): Promise<{
     ixs: TransactionInstruction[];
   }> {
     const { stakePoolProgram } = this.programs;
-    const invoker = extParams.invoker.publicKey;
-    invariant(invoker, "Undefined invoker publicKey");
+    const invoker = normalizeInvoker(extParams.invoker).publicKey;
     const staker = extParams.authority ?? invoker;
     const poolMintAccountKey = getAssociatedTokenAddressSync(pk(stakePoolMint), staker, true, pk(tokenProgramId));
     const instruction = await stakePoolProgram.methods
@@ -408,27 +408,19 @@ export class SolanaStakingClient {
       tokenProgramId = TOKEN_PROGRAM_ID,
       isNative = false,
     }: SeedStakeArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ): Promise<{
     ixs: TransactionInstruction[];
   }> {
     const { stakePoolProgram } = this.programs;
-    const authority = extParams.invoker.publicKey;
-    invariant(authority, "Undefined invoker publicKey");
+    const invoker = normalizeInvoker(extParams.invoker);
+    const authority = invoker.publicKey;
     const stakePoolPk = pk(stakePool);
     const stakePoolMintPk = pk(stakePoolMint);
     const tokenProgramPk = pk(tokenProgramId);
     const stakeMint = deriveStakeMintPDA(stakePoolProgram.programId, stakePoolPk);
-    const ixs = await checkOrCreateAtaBatch(
-      this.connection,
-      [authority],
-      stakePoolMintPk,
-      extParams.invoker,
-      tokenProgramPk,
-    );
-    ixs.push(
-      ...(await checkOrCreateAtaBatch(this.connection, [authority], stakeMint, extParams.invoker, tokenProgramPk)),
-    );
+    const ixs = await checkOrCreateAtaBatch(this.connection, [authority], stakePoolMintPk, invoker, tokenProgramPk);
+    ixs.push(...(await checkOrCreateAtaBatch(this.connection, [authority], stakeMint, invoker, tokenProgramPk)));
     if (isNative) {
       ixs.push(...(await prepareWrappedAccount(this.connection, authority, amount)));
     }
@@ -485,7 +477,7 @@ export class SolanaStakingClient {
 
   async prepareUnstakeAndClaimInstructions(
     data: UnstakeAndClaimArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ): Promise<{
     ixs: TransactionInstruction[];
   }> {
@@ -534,7 +526,7 @@ export class SolanaStakingClient {
 
   async prepareUnstakeAndCloseInstructions(
     data: UnstakeAndCloseArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ): Promise<{
     ixs: TransactionInstruction[];
   }> {
@@ -561,13 +553,12 @@ export class SolanaStakingClient {
 
   async prepareUnstakeInstructions(
     { stakePool, stakePoolMint, nonce, tokenProgramId = TOKEN_PROGRAM_ID, shouldClose = false }: UnstakeArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ): Promise<{
     ixs: TransactionInstruction[];
   }> {
     const { stakePoolProgram } = this.programs;
-    const staker = extParams.invoker.publicKey;
-    invariant(staker, "Undefined invoker publicKey");
+    const staker = normalizeInvoker(extParams.invoker).publicKey;
     const stakeEntryKey = deriveStakeEntryPDA(stakePoolProgram.programId, pk(stakePool), staker, nonce);
     const poolMintAccountKey = getAssociatedTokenAddressSync(pk(stakePoolMint), staker, true, pk(tokenProgramId));
     const instruction = await stakePoolProgram.methods
@@ -593,10 +584,9 @@ export class SolanaStakingClient {
     };
   }
 
-  async prepareCloseStakeEntryInstructions({ stakePool, nonce }: CloseStakeEntryArgs, extParams: IInteractExt) {
+  async prepareCloseStakeEntryInstructions({ stakePool, nonce }: CloseStakeEntryArgs, extParams: IPrepareInteractExt) {
     const { stakePoolProgram } = this.programs;
-    const staker = extParams.invoker.publicKey;
-    invariant(staker, "Undefined invoker publicKey");
+    const staker = normalizeInvoker(extParams.invoker).publicKey;
     const stakeEntryKey = deriveStakeEntryPDA(stakePoolProgram.programId, pk(stakePool), staker, nonce);
     const instruction = await stakePoolProgram.methods
       .closeEntry()
@@ -630,11 +620,10 @@ export class SolanaStakingClient {
       lastClaimPeriodOpt,
       tokenProgramId = TOKEN_PROGRAM_ID,
     }: CreateRewardPoolArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ) {
     const { rewardPoolProgram } = this.programs;
-    const creator = extParams.invoker.publicKey;
-    invariant(creator, "Undefined invoker publicKey");
+    const creator = normalizeInvoker(extParams.invoker).publicKey;
     const instruction = await rewardPoolProgram.methods
       .createPool(nonce, rewardAmount, rewardPeriod, permissionless, lastClaimPeriodOpt)
       .accounts({
@@ -662,11 +651,10 @@ export class SolanaStakingClient {
       governor,
       tokenProgramId = TOKEN_PROGRAM_ID,
     }: CreateDynamicRewardPoolArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ) {
     const { rewardPoolDynamicProgram } = this.programs;
-    const creator = extParams.invoker.publicKey;
-    invariant(creator, "Undefined invoker publicKey");
+    const creator = normalizeInvoker(extParams.invoker).publicKey;
     const instruction = await rewardPoolDynamicProgram.methods
       .createPool(nonce, permissionless, claimPeriod, claimStartTs)
       .accountsPartial({
@@ -705,12 +693,11 @@ export class SolanaStakingClient {
       governor,
       vote,
     }: ClaimRewardPoolArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ) {
     const rewardPoolProgram = this.getRewardProgram(rewardPoolType);
     const { stakePoolProgram } = this.programs;
-    const staker = extParams.invoker.publicKey;
-    invariant(staker, "Undefined invoker publicKey");
+    const staker = normalizeInvoker(extParams.invoker).publicKey;
     const rewardPoolKey = deriveRewardPoolPDA(
       rewardPoolProgram.programId,
       pk(stakePool),
@@ -760,11 +747,11 @@ export class SolanaStakingClient {
       nonce,
       rewardPoolType = "fixed",
     }: FundPoolArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ) {
     const rewardPoolProgram = this.getRewardProgram(rewardPoolType);
-    const staker = extParams.invoker.publicKey;
-    invariant(staker, "Undefined invoker publicKey");
+    const invoker = normalizeInvoker(extParams.invoker);
+    const staker = invoker.publicKey;
     const existingFee = await this.getFeeValueIfExists(staker);
     const rewardMintPk = pk(rewardMint);
     const tokenProgramPk = pk(tokenProgramId);
@@ -774,7 +761,7 @@ export class SolanaStakingClient {
             this.connection,
             [STREAMFLOW_TREASURY_PUBLIC_KEY],
             rewardMintPk,
-            extParams.invoker,
+            invoker,
             tokenProgramPk,
           )
         : null;
@@ -812,11 +799,10 @@ export class SolanaStakingClient {
 
   async prepareClawbackInstructions(
     { nonce, rewardMint, stakePool, tokenProgramId = TOKEN_PROGRAM_ID }: ClawbackRewardPoolArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ) {
     const { rewardPoolProgram } = this.programs;
-    const authority = extParams.invoker.publicKey;
-    invariant(authority, "Undefined invoker publicKey");
+    const authority = normalizeInvoker(extParams.invoker).publicKey;
     const rewardMintPk = pk(rewardMint);
     const tokenProgramPk = pk(tokenProgramId);
     const rewardPoolPda = deriveRewardPoolPDA(rewardPoolProgram.programId, pk(stakePool), rewardMintPk, nonce);
@@ -848,12 +834,11 @@ export class SolanaStakingClient {
 
   async prepareCreateRewardEntryInstructions(
     { stakePool, rewardPoolNonce, depositNonce, rewardMint, rewardPoolType = "fixed" }: CreateRewardEntryArgs,
-    extParams: IInteractWithAurhorityExt,
+    extParams: IPrepareInteractWithAurhorityExt,
   ) {
     const rewardPoolProgram = this.getRewardProgram(rewardPoolType);
     const { stakePoolProgram } = this.programs;
-    const invoker = extParams.invoker.publicKey;
-    invariant(invoker, "Undefined invoker publicKey");
+    const invoker = normalizeInvoker(extParams.invoker).publicKey;
     const staker = extParams.authority ?? invoker;
     const instruction = await rewardPoolProgram.methods
       .createEntry()
@@ -883,11 +868,10 @@ export class SolanaStakingClient {
 
   async prepareCloseRewardEntryInstructions(
     { stakePool, rewardPoolNonce, depositNonce, rewardMint, rewardPoolType = "fixed" }: CreateRewardEntryArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ) {
     const rewardPoolProgram = this.getRewardProgram(rewardPoolType);
-    const staker = extParams.invoker.publicKey;
-    invariant(staker, "Undefined invoker publicKey");
+    const staker = normalizeInvoker(extParams.invoker).publicKey;
     const instruction = await rewardPoolProgram.methods
       .closeEntry(depositNonce)
       .accounts({
@@ -913,11 +897,10 @@ export class SolanaStakingClient {
   /** Fetches the reward pool mint when omitted. */
   async prepareCreateFundDelegateInstructions(
     { rewardPool, startTs, period, expiryTs, mint, tokenProgramId = TOKEN_PROGRAM_ID }: CreateFundDelegateArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ): Promise<CreateFundDelegatePrepareResult> {
     const { rewardPoolDynamicProgram } = this.programs;
-    const authority = extParams.invoker.publicKey;
-    invariant(authority, "Undefined invoker publicKey");
+    const authority = normalizeInvoker(extParams.invoker).publicKey;
     const rewardPoolPk = pk(rewardPool);
     const mintPk =
       mint !== undefined ? pk(mint) : (await rewardPoolDynamicProgram.account.rewardPool.fetch(rewardPoolPk)).mint;
@@ -949,11 +932,10 @@ export class SolanaStakingClient {
 
   async prepareUpdateRewardPoolInstructions(
     { rewardPool, rewardAmount, rewardPeriod, stakePool }: UpdateRewardPoolArgs,
-    extParams: IInteractExt,
+    extParams: IPrepareInteractExt,
   ) {
     const { rewardPoolProgram } = this.programs;
-    const invoker = extParams.invoker.publicKey;
-    invariant(invoker, "Undefined invoker publicKey");
+    const invoker = normalizeInvoker(extParams.invoker).publicKey;
     const instruction = await rewardPoolProgram.methods
       .updatePool(rewardAmount, rewardPeriod)
       .accountsPartial({

@@ -1,15 +1,9 @@
-import {
-  type Commitment,
-  Connection,
-  type Keypair,
-  type PublicKey,
-  type TransactionInstruction,
-} from "@solana/web3.js";
+import { type Commitment, Connection, type PublicKey, type TransactionInstruction } from "@solana/web3.js";
 import { ICluster } from "@streamflow/common";
 import type BN from "bn.js";
 
 import { SolanaStakingClient } from "../client.js";
-import type { ClawbackRewardPoolArgs, CreateStakePoolArgs, FundPoolArgs, IInteractExt } from "../types.js";
+import type { ClawbackRewardPoolArgs, CreateStakePoolArgs, FundPoolArgs } from "../types.js";
 
 type ProgramIds = {
   stakePool?: string;
@@ -33,9 +27,6 @@ type EnvWithRpcUrl = EnvBase & { rpcUrl: string; cluster?: ICluster };
 
 export type Env = EnvWithClient | EnvWithConnection | EnvWithRpcUrl;
 
-/** Keypair or wallet adapter that supplies the authority and payer public key. */
-export type Invoker = IInteractExt["invoker"];
-
 export interface InstructionGroupsResult {
   /** Instruction groups the caller must send, in order. */
   instructionGroups: TransactionInstruction[][];
@@ -47,7 +38,6 @@ export interface InstructionGroupsResult {
 /** All instructions fit one transaction; flows that need several return `InstructionGroupsResult`. */
 export interface InstructionResult {
   instructions: TransactionInstruction[];
-  signers?: Keypair[];
 }
 
 export function resolveConnection(env: Env): Connection {
@@ -87,6 +77,8 @@ export interface ClaimRewardPoolRef extends RewardPoolRef {
 
 export interface FundedRewards {
   rewardMint: string | PublicKey;
+  /** Token program of `rewardMint`. Defaults to SPL Token; needed when the mint is Token-2022. */
+  rewardTokenProgramId?: string | PublicKey;
   /** Rate: raw reward tokens per unit of effective stake per `rewardPeriod`. */
   rewardAmount: BN;
   rewardPeriod: BN;

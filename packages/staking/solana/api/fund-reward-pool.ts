@@ -1,6 +1,6 @@
-import { pk } from "@streamflow/common";
+import { pk, type Invoker } from "@streamflow/common";
 
-import type { Env, FundRewardPoolParams, InstructionGroupsResult, Invoker } from "./types.js";
+import type { Env, FundRewardPoolParams, InstructionGroupsResult } from "./types.js";
 import { createClientFromEnv } from "./types.js";
 
 export async function fundRewardPool(

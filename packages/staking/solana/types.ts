@@ -1,7 +1,6 @@
 import { type Address, type IdlAccounts } from "@coral-xyz/anchor";
-import { type SignerWalletAdapter } from "@solana/wallet-adapter-base";
 import { type Keypair, type PublicKey } from "@solana/web3.js";
-import { type ITransactionExt, type ITransactionResult, type IPrepareResult } from "@streamflow/common";
+import { type IInteractExt, type IPrepareExt, type ITransactionResult, type IPrepareResult } from "@streamflow/common";
 import type BN from "bn.js";
 
 import { type RewardPool as RewardPoolIDL } from "./descriptor/reward_pool.js";
@@ -15,13 +14,15 @@ export type RewardPool = IdlAccounts<RewardPoolIDL>["rewardPool"];
 export type FeeValue = IdlAccounts<FeeManagerIDL>["feeValue"];
 export type DefaultFeeValueConfig = IdlAccounts<FeeManagerIDL>["config"];
 
-export interface IInteractExt extends ITransactionExt {
-  invoker: SignerWalletAdapter | Keypair;
-}
-
 /** The staker may differ from the payer; `authority` is the staker when it does. */
 export interface IInteractWithAurhorityExt extends IInteractExt {
   // an authority public key used for transactions where payer/signer
+  authority?: PublicKey;
+}
+
+export type IPrepareInteractExt = IPrepareExt;
+
+export interface IPrepareInteractWithAurhorityExt extends IPrepareExt {
   authority?: PublicKey;
 }
 
@@ -81,6 +82,10 @@ export type CloseStakeEntryArgs = Omit<StakeBaseArgs, "stakePoolMint" | "tokenPr
 
 /** `fund_pool` never reads the stake pool mint, so it is not part of the args. */
 export interface FundPoolArgs extends Omit<BaseStakePoolArgs, "stakePoolMint">, TokenProgram, RewardPoolProgram {
+  /**
+   * @deprecated Not read by `fund_pool`. Kept so existing callers compile; removed in the next major.
+   */
+  stakePoolMint?: Address;
   amount: BN;
   nonce: number;
   rewardMint: Address;
@@ -100,6 +105,14 @@ export interface CreateRewardEntryArgs extends BaseStakePoolArgs, TokenProgram, 
 
 /** `create_pool` never reads the stake pool mint, so it is not part of the args. */
 export interface CreateRewardPoolArgs extends Omit<BaseStakePoolArgs, "stakePoolMint">, TokenProgram {
+  /**
+   * @deprecated Not read by `create_pool`. Kept so existing callers compile; removed in the next major.
+   */
+  stakePoolMint?: Address;
+  /**
+   * @deprecated Not read by `create_pool`. Kept so existing callers compile; removed in the next major.
+   */
+  stakePoolNonce?: number;
   rewardMint: Address;
   nonce: number;
   rewardAmount: BN;
