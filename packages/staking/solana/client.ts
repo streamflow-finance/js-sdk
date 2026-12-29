@@ -669,16 +669,21 @@ export class SolanaStakingClient {
           )
         : null;
     const rewardPoolPda = deriveRewardPoolPDA(rewardPoolProgram.programId, pk(stakePool), rewardMintPk, nonce);
+    const accounts = {
+      funder: staker,
+      rewardPool: rewardPoolPda,
+      from: getAssociatedTokenAddressSync(rewardMintPk, staker, true, tokenProgramPk),
+      tokenProgram: tokenProgramId,
+      vault: deriveRewardVaultPDA(rewardPoolProgram.programId, rewardPoolPda),
+      mint: rewardMint,
+      feeValue,
+    };
     const instruction = await rewardPoolProgram.methods
       .fundPool(amount)
       .accountsPartial({
-        funder: staker,
-        rewardPool: rewardPoolPda,
-        from: getAssociatedTokenAddressSync(rewardMintPk, staker, true, tokenProgramPk),
-        tokenProgram: tokenProgramId,
-        vault: deriveRewardVaultPDA(rewardPoolProgram.programId, rewardPoolPda),
-        mint: rewardMint,
-        feeValue,
+        ...accounts,
+        // Only the dynamic program's `fund_pool` reads the stake pool (total effective stake).
+        ...(this.isDynamicRewardProgram(rewardPoolProgram) ? { stakePool } : {}),
       })
       .instruction();
 
