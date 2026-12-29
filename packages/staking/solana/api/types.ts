@@ -1,10 +1,4 @@
-import {
-  type Commitment,
-  Connection,
-  type Keypair,
-  type PublicKey,
-  type TransactionInstruction,
-} from "@solana/web3.js";
+import { type Commitment, Connection, type PublicKey, type TransactionInstruction } from "@solana/web3.js";
 import { ICluster } from "@streamflow/common";
 import type BN from "bn.js";
 
@@ -46,7 +40,6 @@ export interface InstructionGroupsResult {
 /** All instructions fit one transaction; flows that need several return `InstructionGroupsResult`. */
 export interface InstructionResult {
   instructions: TransactionInstruction[];
-  signers?: Keypair[];
 }
 
 export function resolveConnection(env: Env): Connection {

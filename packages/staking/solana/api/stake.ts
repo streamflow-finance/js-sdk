@@ -57,7 +57,7 @@ export async function stake(params: IStakeParams, invoker: Invoker, env: Env): P
 
   const extParams = { invoker: normalizedInvoker };
 
-  const { ixs: stakeInstructions } = await client.prepareStakeInstructions(
+  const { ixs } = await client.prepareStakeAndCreateEntriesInstructions(
     {
       stakePool,
       stakePoolMint,
@@ -65,28 +65,15 @@ export async function stake(params: IStakeParams, invoker: Invoker, env: Env): P
       amount: params.amount,
       duration: params.duration,
       tokenProgramId,
+      rewardPools: (params.rewardPools ?? []).map((rewardPool) => ({
+        mint: pk(rewardPool.mint),
+        nonce: rewardPool.nonce,
+        tokenProgramId: pk(rewardPool.tokenProgramId ?? tokenProgramId),
+        rewardPoolType: rewardPool.rewardPoolType ?? "fixed",
+      })),
     },
     extParams,
   );
 
-  const rewardEntryInstructions = (
-    await Promise.all(
-      (params.rewardPools ?? []).map((rewardPool) =>
-        client.prepareCreateRewardEntryInstructions(
-          {
-            stakePool,
-            stakePoolMint,
-            rewardMint: pk(rewardPool.mint),
-            depositNonce: nonce,
-            rewardPoolNonce: rewardPool.nonce,
-            tokenProgramId: pk(rewardPool.tokenProgramId ?? tokenProgramId),
-            rewardPoolType: rewardPool.rewardPoolType ?? "fixed",
-          },
-          extParams,
-        ),
-      ),
-    )
-  ).flatMap(({ ixs }) => ixs);
-
-  return { instructions: [...tokenAccountInstructions, ...stakeInstructions, ...rewardEntryInstructions] };
+  return { instructions: [...tokenAccountInstructions, ...ixs] };
 }
