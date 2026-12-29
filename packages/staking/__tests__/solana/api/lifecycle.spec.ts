@@ -7,7 +7,8 @@ import { claimRewards } from "../../../solana/api/claim-rewards.js";
 import { requestUnstake } from "../../../solana/api/request-unstake.js";
 import { stake } from "../../../solana/api/stake.js";
 import { unstake } from "../../../solana/api/unstake.js";
-import { SolanaStakingClient } from "../../../solana/client.js";
+import { type SolanaStakingClient } from "../../../solana/client.js";
+import { decodeInstruction, decodeRaw, findInstruction, makeClient, pdaFromIdl, type ProgramKey } from "./helpers.js";
 
 const STAKE_POOL = new PublicKey("AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9");
 const STAKE_POOL_MINT = new PublicKey("9hSR6S7WPtxmTojgo6GG3k4yDPecgJY292j7xrsUGWBu");
@@ -25,73 +26,16 @@ const DYNAMIC_REWARD_POOL_NONCE = 2;
 
 const invoker = Keypair.fromSeed(new Uint8Array(32).fill(7));
 
-interface IdlSeed {
-  kind: "const" | "arg" | "account";
-  value?: number[];
-  path?: string;
-}
-
-interface IdlInstructionShape {
-  name: string;
-  args: { name: string; type: string | { option: string } }[];
-  accounts: { name: string; pda?: { seeds: IdlSeed[]; program?: IdlSeed } | null }[];
-}
-
-function idlInstructions(program: any): IdlInstructionShape[] {
-  return (program.idl as { instructions: IdlInstructionShape[] }).instructions;
-}
-
-function idlPda(
-  program: any,
-  idlInstructionName: string,
-  accountName: string,
-  context: { accounts: Record<string, PublicKey>; args?: Record<string, number> },
-): PublicKey {
-  const instruction = idlInstructions(program).find((item) => item.name === idlInstructionName);
-  const account = instruction?.accounts.find((item) => item.name === accountName);
-  if (!instruction || !account?.pda) {
-    throw new Error(`No PDA declared for ${idlInstructionName}.${accountName}`);
-  }
-  const seeds = account.pda.seeds.map((seed) => {
-    if (seed.kind === "const") {
-      return Buffer.from(seed.value!);
-    }
-    if (seed.kind === "account") {
-      const key = context.accounts[seed.path!];
-      if (!key) {
-        throw new Error(`Missing seed account ${seed.path}`);
-      }
-      return key.toBuffer();
-    }
-    const value = context.args?.[seed.path!];
-    if (value === undefined) {
-      throw new Error(`Missing seed arg ${seed.path}`);
-    }
-    const argType = instruction.args.find((item) => item.name === seed.path)?.type;
-    const argName = typeof argType === "string" ? argType : undefined;
-    const size = argName === "u8" ? 1 : argName === "u64" ? 8 : 4;
-    return new BN(value).toArrayLike(Buffer, "le", size);
-  });
-  const pdaProgram = account.pda.program;
-  let programId: PublicKey = program.programId;
-  if (pdaProgram?.kind === "const") {
-    programId = new PublicKey(pdaProgram.value!);
-  } else if (pdaProgram?.kind === "account") {
-    const relatedProgram = context.accounts[pdaProgram.path!];
-    if (!relatedProgram) {
-      throw new Error(`Missing program account ${pdaProgram.path}`);
-    }
-    programId = relatedProgram;
-  }
-  return PublicKey.findProgramAddressSync(seeds, programId)[0]!;
-}
-
-async function accountFixture(program: any, name: string, data: Record<string, unknown>) {
+async function accountFixture(
+  program: SolanaStakingClient["programs"][ProgramKey],
+  name: string,
+  data: Record<string, unknown>,
+): Promise<AccountInfo<Buffer>> {
   return {
     executable: false,
     lamports: 1_000_000_000,
-    owner: program.programId as PublicKey,
-    data: (await program.coder.accounts.encode(name, data)) as Buffer,
+    owner: program.programId,
+    data: await program.coder.accounts.encode(name, data),
   };
 }
 
@@ -188,38 +132,16 @@ function dynamicRewardPoolData(vault: PublicKey): Record<string, unknown> {
   };
 }
 
-function anchorProgramFor(client: SolanaStakingClient, programId: PublicKey) {
-  return [
-    client.programs.stakePoolProgram,
-    client.programs.rewardPoolProgram,
-    client.programs.rewardPoolDynamicProgram,
-  ].find((program) => program.programId.equals(programId));
-}
-
-function decodeInstruction(program: any, instruction: TransactionInstruction) {
-  const decoded = program.coder.instruction.decode(instruction.data);
-  if (!decoded) {
-    throw new Error(`Instruction does not decode for ${program.programId.toBase58()}`);
-  }
-  const idlInstruction = idlInstructions(program).find((item) => item.name === decoded.name);
-  if (!idlInstruction) {
-    throw new Error(`IDL instruction ${decoded.name} not found`);
-  }
-  const accounts: Record<string, PublicKey> = {};
-  idlInstruction.accounts.forEach((account, index) => {
-    const key = instruction.keys[index];
-    if (!key) {
-      throw new Error(`Missing account key for ${account.name}`);
-    }
-    accounts[account.name] = key.pubkey;
-  });
-  return { name: decoded.name as string, args: decoded.data as Record<string, unknown>, accounts };
-}
+const programKeys: ProgramKey[] = ["stakePoolProgram", "rewardPoolProgram", "rewardPoolDynamicProgram"];
 
 function instructionName(client: SolanaStakingClient, instruction: TransactionInstruction): string {
-  const program = anchorProgramFor(client, instruction.programId);
-  if (program) {
-    return decodeInstruction(program, instruction).name;
+  const programKey = programKeys.find((key) => client.programs[key].programId.equals(instruction.programId));
+  if (programKey) {
+    const decoded = decodeRaw(client.programs[programKey], instruction);
+    if (!decoded) {
+      throw new Error(`Instruction does not decode for ${instruction.programId.toBase58()}`);
+    }
+    return decoded.name;
   }
   if (instruction.programId.equals(ASSOCIATED_TOKEN_PROGRAM_ID) && instruction.data.length === 0) {
     return "createAssociatedTokenAccount";
@@ -239,39 +161,40 @@ describe("lifecycle flow", () => {
   it.each([false, true])(
     "stakes with a free nonce, claims fixed and dynamic pools, requests unstake and unstakes (shouldClose=%s)",
     async (shouldClose) => {
-      const client = new SolanaStakingClient({ clusterUrl: "https://api.mainnet-beta.solana.com" });
+      const client = makeClient();
       const { stakePoolProgram, rewardPoolProgram, rewardPoolDynamicProgram } = client.programs;
 
-      const stakeVault = idlPda(stakePoolProgram, "createPool", "vault", { accounts: { stakePool: STAKE_POOL } });
-      const stakeMint = idlPda(stakePoolProgram, "createPool", "stakeMint", { accounts: { stakePool: STAKE_POOL } });
-      const fixedRewardPool = idlPda(rewardPoolProgram, "createPool", "rewardPool", {
-        accounts: { stakePool: STAKE_POOL, mint: REWARD_MINT_FIXED },
-        args: { nonce: FIXED_REWARD_POOL_NONCE },
+      const stakeVault = pdaFromIdl(stakePoolProgram, "vault", { stakePool: STAKE_POOL });
+      const stakeMint = pdaFromIdl(stakePoolProgram, "stakeMint", { stakePool: STAKE_POOL });
+      const fixedRewardPool = pdaFromIdl(rewardPoolProgram, "rewardPool", {
+        stakePool: STAKE_POOL,
+        mint: REWARD_MINT_FIXED,
+        nonce: FIXED_REWARD_POOL_NONCE,
       });
-      const fixedRewardVault = idlPda(rewardPoolProgram, "createPool", "vault", {
-        accounts: { rewardPool: fixedRewardPool },
+      const fixedRewardVault = pdaFromIdl(rewardPoolProgram, "vault", { rewardPool: fixedRewardPool });
+      const fixedRewardEntry = pdaFromIdl(rewardPoolProgram, "rewardEntry", {
+        rewardPool: fixedRewardPool,
+        stakeEntry: STAKE_ENTRY_NONCE_1,
       });
-      const fixedRewardEntry = idlPda(rewardPoolProgram, "createEntry", "rewardEntry", {
-        accounts: { rewardPool: fixedRewardPool, stakeEntry: STAKE_ENTRY_NONCE_1 },
+      const dynamicRewardPool = pdaFromIdl(rewardPoolDynamicProgram, "rewardPool", {
+        stakePool: STAKE_POOL,
+        mint: REWARD_MINT_DYNAMIC,
+        nonce: DYNAMIC_REWARD_POOL_NONCE,
       });
-      const dynamicRewardPool = idlPda(rewardPoolDynamicProgram, "createPool", "rewardPool", {
-        accounts: { stakePool: STAKE_POOL, mint: REWARD_MINT_DYNAMIC },
-        args: { nonce: DYNAMIC_REWARD_POOL_NONCE },
-      });
-      const dynamicRewardVault = idlPda(rewardPoolDynamicProgram, "createPool", "vault", {
-        accounts: { rewardPool: dynamicRewardPool },
-      });
-      const dynamicRewardEntry = idlPda(rewardPoolDynamicProgram, "createEntry", "rewardEntry", {
-        accounts: { rewardPool: dynamicRewardPool, stakeEntry: STAKE_ENTRY_NONCE_1 },
+      const dynamicRewardVault = pdaFromIdl(rewardPoolDynamicProgram, "vault", { rewardPool: dynamicRewardPool });
+      const dynamicRewardEntry = pdaFromIdl(rewardPoolDynamicProgram, "rewardEntry", {
+        rewardPool: dynamicRewardPool,
+        stakeEntry: STAKE_ENTRY_NONCE_1,
       });
 
       const stakeEntryAccount = (nonce: number) =>
         accountFixture(stakePoolProgram, "stakeEntry", stakeEntryData(nonce));
       const stakeEntryRows = await Promise.all(
         [0, 2].map(async (nonce) => ({
-          pubkey: idlPda(stakePoolProgram, "stake", "stakeEntry", {
-            accounts: { stakePool: STAKE_POOL, authority: AUTHORITY },
-            args: { nonce },
+          pubkey: pdaFromIdl(stakePoolProgram, "stakeEntry", {
+            stakePool: STAKE_POOL,
+            authority: AUTHORITY,
+            nonce,
           }),
           account: await stakeEntryAccount(nonce),
         })),
@@ -292,8 +215,8 @@ describe("lifecycle flow", () => {
         ],
       ]);
 
-      vi.spyOn(client.connection, "getMultipleAccountsInfo").mockImplementation(async (keys) => keys.map(() => null));
-      vi.spyOn(client.connection, "getAccountInfo").mockImplementation(
+      vi.mocked(client.connection.getMultipleAccountsInfo).mockImplementation(async (keys) => keys.map(() => null));
+      vi.mocked(client.connection.getAccountInfo).mockImplementation(
         async (address) => accountsByKey.get(address.toBase58()) ?? null,
       );
       vi.spyOn(client.connection, "getProgramAccounts").mockImplementation(async (programId) =>
@@ -333,8 +256,9 @@ describe("lifecycle flow", () => {
       expect(stakeTokenAccounts[1]!.keys[1]!.pubkey.equals(tokenAccountAddress(stakeMint))).toBe(true);
 
       const stakeInstruction = decodeInstruction(
-        stakePoolProgram,
-        stakeResult.instructions.find((instruction) => instruction.programId.equals(stakePoolProgram.programId))!,
+        client,
+        "stakePoolProgram",
+        findInstruction(stakeResult.instructions, client, "stakePoolProgram", "stake")!,
       );
       const stakeArgs = stakeInstruction.args as { nonce: number; amount: BN; duration: BN };
       expect(stakeInstruction.name).toBe("stake");
@@ -353,10 +277,9 @@ describe("lifecycle flow", () => {
       expect(stakeInstruction.accounts.tokenProgram!.equals(TOKEN_PROGRAM_ID)).toBe(true);
 
       const dynamicCreateEntry = decodeInstruction(
-        rewardPoolDynamicProgram,
-        stakeResult.instructions.find((instruction) =>
-          instruction.programId.equals(rewardPoolDynamicProgram.programId),
-        )!,
+        client,
+        "rewardPoolDynamicProgram",
+        findInstruction(stakeResult.instructions, client, "rewardPoolDynamicProgram", "createEntry")!,
       );
       expect(dynamicCreateEntry.name).toBe("createEntry");
       expect(dynamicCreateEntry.accounts.stakePool!.equals(STAKE_POOL)).toBe(true);
@@ -396,7 +319,7 @@ describe("lifecycle flow", () => {
       expect(fixedClaimResult.instructions[0]!.keys[1]!.pubkey.equals(tokenAccountAddress(REWARD_MINT_FIXED))).toBe(
         true,
       );
-      const fixedCreateEntry = decodeInstruction(rewardPoolProgram, fixedClaimResult.instructions[1]!);
+      const fixedCreateEntry = decodeInstruction(client, "rewardPoolProgram", fixedClaimResult.instructions[1]!);
       expect(fixedCreateEntry.name).toBe("createEntry");
       expect(fixedCreateEntry.accounts.stakePool!.equals(STAKE_POOL)).toBe(true);
       expect(fixedCreateEntry.accounts.stakeEntry!.equals(STAKE_ENTRY_NONCE_1)).toBe(true);
@@ -404,7 +327,7 @@ describe("lifecycle flow", () => {
       expect(fixedCreateEntry.accounts.rewardEntry!.equals(fixedRewardEntry)).toBe(true);
       expect(fixedCreateEntry.accounts.payer!.equals(AUTHORITY)).toBe(true);
       expect(fixedCreateEntry.accounts.authority!.equals(AUTHORITY)).toBe(true);
-      const fixedClaim = decodeInstruction(rewardPoolProgram, fixedClaimResult.instructions[2]!);
+      const fixedClaim = decodeInstruction(client, "rewardPoolProgram", fixedClaimResult.instructions[2]!);
       expect(fixedClaim.name).toBe("claimRewards");
       expect(fixedClaim.accounts.rewardPool!.equals(fixedRewardPool)).toBe(true);
       expect(fixedClaim.accounts.stakeEntry!.equals(STAKE_ENTRY_NONCE_1)).toBe(true);
@@ -444,7 +367,7 @@ describe("lifecycle flow", () => {
       expect(dynamicClaimResult.instructions[0]!.keys[1]!.pubkey.equals(tokenAccountAddress(REWARD_MINT_DYNAMIC))).toBe(
         true,
       );
-      const dynamicClaim = decodeInstruction(rewardPoolDynamicProgram, dynamicClaimResult.instructions[1]!);
+      const dynamicClaim = decodeInstruction(client, "rewardPoolDynamicProgram", dynamicClaimResult.instructions[1]!);
       expect(dynamicClaim.name).toBe("claimRewards");
       expect(dynamicClaim.accounts.rewardPool!.equals(dynamicRewardPool)).toBe(true);
       expect(dynamicClaim.accounts.stakeEntry!.equals(STAKE_ENTRY_NONCE_1)).toBe(true);
@@ -461,7 +384,11 @@ describe("lifecycle flow", () => {
       expect(requestUnstakeResult.instructions.map((instruction) => instructionName(client, instruction))).toEqual([
         "requestUnstake",
       ]);
-      const requestUnstakeInstruction = decodeInstruction(stakePoolProgram, requestUnstakeResult.instructions[0]!);
+      const requestUnstakeInstruction = decodeInstruction(
+        client,
+        "stakePoolProgram",
+        requestUnstakeResult.instructions[0]!,
+      );
       expect(requestUnstakeInstruction.name).toBe("requestUnstake");
       expect(requestUnstakeInstruction.accounts.stakeEntry!.equals(STAKE_ENTRY_NONCE_1)).toBe(true);
       expect(requestUnstakeInstruction.accounts.authority!.equals(AUTHORITY)).toBe(true);
@@ -482,7 +409,7 @@ describe("lifecycle flow", () => {
       expect(unstakeResult.instructions.map((instruction) => instructionName(client, instruction))).toEqual([
         "unstake",
       ]);
-      const unstakeInstruction = decodeInstruction(stakePoolProgram, unstakeResult.instructions[0]!);
+      const unstakeInstruction = decodeInstruction(client, "stakePoolProgram", unstakeResult.instructions[0]!);
       const unstakeArgs = unstakeInstruction.args as { shouldClose: boolean };
       expect(unstakeInstruction.name).toBe("unstake");
       expect(unstakeArgs.shouldClose).toBe(shouldClose);
