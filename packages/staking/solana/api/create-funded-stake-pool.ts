@@ -15,10 +15,6 @@ import { createClientFromEnv, findFreeStakePoolNonce, isStakePoolRef } from "./t
 /** The fixed reward pool is always created at index 0 for a fund-once stake pool. */
 const REWARD_POOL_NONCE = 0;
 
-/**
- * Builds the fixed reward pool creation group and the fund group for a newly created or existing
- * stake pool.
- */
 async function prepareFundedRewardPool(
   client: SolanaStakingClient,
   params: FundedRewards & Partial<Pick<NewStakePool, "tokenProgramId">>,
@@ -58,9 +54,7 @@ async function prepareFundedRewardPool(
 }
 
 /**
- * Builds the instruction groups for creating a fund-once stake pool with one fixed reward pool and
- * funding that reward pool, or for adding that reward pool to an existing stake pool. Each group
- * comes from one client `prepare*` call and must be sent as a separate transaction.
+ * Each group comes from one client `prepare*` call and must be sent as a separate transaction.
  */
 export async function createFundedStakePool(
   params: CreateFundedStakePoolParams,

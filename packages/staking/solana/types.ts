@@ -19,6 +19,7 @@ export interface IInteractExt extends ITransactionExt {
   invoker: SignerWalletAdapter | Keypair;
 }
 
+/** The staker may differ from the payer; `authority` is the staker when it does. */
 export interface IInteractWithAurhorityExt extends IInteractExt {
   // an authority public key used for transactions where payer/signer
   authority?: PublicKey;
@@ -29,6 +30,7 @@ export interface BaseStakePoolArgs {
   stakePoolMint: Address;
 }
 
+/** `tokenProgramId` defaults to the SPL Token program; pass the mint owner for Token-2022 mints. */
 interface TokenProgram {
   tokenProgramId?: Address;
 }
@@ -77,7 +79,7 @@ export type UnstakeAndClaimArgs = UnstakeAndCloseArgs;
 
 export type CloseStakeEntryArgs = Omit<StakeBaseArgs, "stakePoolMint" | "tokenProgramId">;
 
-/** `stakePoolMint` is not part of the args: `fund_pool` never reads it. */
+/** `fund_pool` never reads the stake pool mint, so it is not part of the args. */
 export interface FundPoolArgs extends Omit<BaseStakePoolArgs, "stakePoolMint">, TokenProgram, RewardPoolProgram {
   amount: BN;
   nonce: number;
@@ -96,7 +98,7 @@ export interface CreateRewardEntryArgs extends BaseStakePoolArgs, TokenProgram, 
   rewardMint: Address;
 }
 
-/** `stakePoolMint` is not part of the args: creating a reward pool never reads it. */
+/** `create_pool` never reads the stake pool mint, so it is not part of the args. */
 export interface CreateRewardPoolArgs extends Omit<BaseStakePoolArgs, "stakePoolMint">, TokenProgram {
   rewardMint: Address;
   nonce: number;
@@ -161,6 +163,7 @@ export interface CreateFundDelegateResult extends ITransactionResult {
   tokenAccount: Address;
 }
 
+/** Setting a v2 field selects `create_pool_v2`. */
 export interface CreateStakePoolArgs extends TokenProgram {
   mint: Address;
   nonce: number;

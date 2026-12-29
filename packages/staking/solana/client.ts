@@ -112,6 +112,10 @@ interface IInitOptions {
   sendThrottler?: PQueue;
 }
 
+/**
+ * Every `prepare*` method returns instructions and never signs or sends;
+ * `extParams` is read only for the invoker public key (and `authority` where accepted).
+ */
 export class SolanaStakingClient {
   connection: Connection;
 
@@ -391,9 +395,8 @@ export class SolanaStakingClient {
   }
 
   /**
-   * Builds a stake instruction from derived PDAs and explicit accounts instead of resolving
-   * them from the stake pool account. Use it when the stake pool does not exist on-chain yet,
-   * e.g. a seed stake created in the same batch as the pool.
+   * Use it when the stake pool does not exist on-chain yet, e.g. a seed stake created in the same batch
+   * as the pool.
    */
   async prepareSeedStakeInstructions(
     {
@@ -647,9 +650,7 @@ export class SolanaStakingClient {
     return { publicKey: rewardPoolKey, ixs: [instruction] };
   }
 
-  /**
-   * Builds a dynamic `create_pool` instruction; `governor` defaults to none.
-   */
+  /** Dynamic `create_pool`; `governor` defaults to none. */
   async prepareCreateDynamicRewardPoolInstructions(
     {
       stakePool,
@@ -692,6 +693,7 @@ export class SolanaStakingClient {
     };
   }
 
+  /** Dynamic pools fetch the governor when omitted. */
   async prepareClaimRewardsInstructions(
     {
       rewardPoolNonce,
@@ -744,6 +746,10 @@ export class SolanaStakingClient {
     };
   }
 
+  /**
+   * Reads the chain for the treasury ATA (when there is no per-target fee override, or its fee is nonzero) and
+   * prepends its creation instruction when missing.
+   */
   async prepareFundPoolInstructions(
     {
       amount,
@@ -904,6 +910,7 @@ export class SolanaStakingClient {
     };
   }
 
+  /** Fetches the reward pool mint when omitted. */
   async prepareCreateFundDelegateInstructions(
     { rewardPool, startTs, period, expiryTs, mint, tokenProgramId = TOKEN_PROGRAM_ID }: CreateFundDelegateArgs,
     extParams: IInteractExt,
