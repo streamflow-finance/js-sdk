@@ -9,7 +9,7 @@ import {
   SystemProgram,
   type TransactionInstruction,
 } from "@solana/web3.js";
-import { ContractError, ICluster, type ITransactionResult, invariant } from "@streamflow/common";
+import { ContractError, ICluster, type ITransactionResult, invariant, type IInteractExt } from "@streamflow/common";
 import {
   buildSendThrottler,
   checkOrCreateAtaBatch,
@@ -73,7 +73,6 @@ import type {
   DefaultFeeValueConfig,
   FeeValue,
   FundPoolArgs,
-  IInteractExt,
   IInteractWithAurhorityExt,
   IPrepareInteractExt,
   IPrepareInteractWithAurhorityExt,

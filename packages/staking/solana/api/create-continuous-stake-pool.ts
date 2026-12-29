@@ -1,8 +1,8 @@
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { type PublicKey, type TransactionInstruction } from "@solana/web3.js";
-import { normalizeInvoker, pk } from "@streamflow/common";
+import { normalizeInvoker, pk, type Invoker } from "@streamflow/common";
 
-import type { ContinuousStakePoolResult, CreateContinuousStakePoolParams, Env, Invoker } from "./types.js";
+import type { ContinuousStakePoolResult, CreateContinuousStakePoolParams, Env } from "./types.js";
 import { createClientFromEnv, findFreeStakePoolNonce, isStakePoolRef } from "./types.js";
 
 /**

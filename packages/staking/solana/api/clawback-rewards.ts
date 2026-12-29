@@ -1,6 +1,6 @@
-import { normalizeInvoker, pk } from "@streamflow/common";
+import { normalizeInvoker, pk, type Invoker } from "@streamflow/common";
 
-import type { ClawbackRewardsParams, Env, InstructionGroupsResult, Invoker } from "./types.js";
+import type { ClawbackRewardsParams, Env, InstructionGroupsResult } from "./types.js";
 import { createClientFromEnv } from "./types.js";
 
 /** Only a fixed reward pool that has expired can be clawed back. */

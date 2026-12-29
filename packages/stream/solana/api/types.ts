@@ -24,8 +24,6 @@ import type {
   IWithdrawData,
 } from "../types.js";
 
-export type { Invoker } from "@streamflow/common";
-
 type EnvBase = {
   programId: PublicKey;
   commitment?: Commitment;

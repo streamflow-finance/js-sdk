@@ -1,15 +1,9 @@
 import { getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { type PublicKey } from "@solana/web3.js";
-import { checkOrCreateAtaBatch, normalizeInvoker, pk } from "@streamflow/common";
+import { checkOrCreateAtaBatch, normalizeInvoker, pk, type Invoker } from "@streamflow/common";
 
 import { deriveRewardPoolPDA, deriveStakeEntryPDA } from "../lib/derive-accounts.js";
-import {
-  createClientFromEnv,
-  type ClaimRewardPoolRef,
-  type Env,
-  type InstructionResult,
-  type Invoker,
-} from "./types.js";
+import { createClientFromEnv, type ClaimRewardPoolRef, type Env, type InstructionResult } from "./types.js";
 
 export interface IClaimRewardsParams {
   stakePool: string | PublicKey;

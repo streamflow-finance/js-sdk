@@ -1,7 +1,7 @@
-import { normalizeInvoker } from "@streamflow/common";
+import { normalizeInvoker, type Invoker } from "@streamflow/common";
 
 import type { IWithdrawData } from "../types.js";
-import type { Env, InstructionResult, Invoker } from "./types.js";
+import type { Env, InstructionResult } from "./types.js";
 import { createClientFromEnv } from "./types.js";
 
 /** Builds withdraw instructions for one stream. */

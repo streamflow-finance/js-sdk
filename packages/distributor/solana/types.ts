@@ -4,7 +4,7 @@ import type {
   IdlInstruction,
   IdlAccountsOfMethod,
   IdlArgsOfMethod,
-  IInteractExt as CommonIInteractExt,
+  IInteractExt,
   IPrepareExt,
   ITransactionResult,
   PartnerOracleTypes,
@@ -63,8 +63,6 @@ export type AnyClaimStatus = ClaimStatus | CompressedClaimStatus;
 export type OracleType = IdlTypes<AlignedDistributorIDL>["oracleType"];
 
 export type OracleTypeName = "none" | "pyth" | "switchboard" | "test";
-
-export type IInteractExt = CommonIInteractExt;
 
 export interface ICreateExt extends IInteractExt {
   isNative?: boolean;

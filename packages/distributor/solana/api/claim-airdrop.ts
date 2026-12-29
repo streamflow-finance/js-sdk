@@ -1,8 +1,8 @@
 import BN from "bn.js";
-import { httpError, normalizeInvoker, toBN, type AmountLike } from "@streamflow/common";
+import { httpError, normalizeInvoker, toBN, type AmountLike, type Invoker } from "@streamflow/common";
 
 import type { IClaimData } from "../types.js";
-import type { Env, InstructionResult, Invoker } from "./types.js";
+import type { Env, InstructionResult } from "./types.js";
 import { createClientFromEnv, DEFAULT_AIRDROP_API_URL } from "./types.js";
 
 /**

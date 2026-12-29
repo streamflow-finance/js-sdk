@@ -32,7 +32,6 @@ export type {
   ExecuteFn,
   ExecutionEnv,
   InstructionResult,
-  Invoker,
   NativeOptions,
   SignFn,
   TopupFn,

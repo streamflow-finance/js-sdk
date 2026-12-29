@@ -1,8 +1,8 @@
 import { type PublicKey, type TransactionInstruction } from "@solana/web3.js";
-import { normalizeInvoker, pk } from "@streamflow/common";
+import { normalizeInvoker, pk, type Invoker } from "@streamflow/common";
 
 import type { SolanaStakingClient } from "../client.js";
-import type { CreateFundedStakePoolParams, Env, FundedRewards, InstructionGroupsResult, Invoker } from "./types.js";
+import type { CreateFundedStakePoolParams, Env, FundedRewards, InstructionGroupsResult } from "./types.js";
 import { createClientFromEnv, findFreeStakePoolNonce, isStakePoolRef } from "./types.js";
 
 /** The fixed reward pool is always created at index 0 for a fund-once stake pool. */

@@ -1,7 +1,7 @@
 import { type PublicKey } from "@solana/web3.js";
-import { normalizeInvoker, pk } from "@streamflow/common";
+import { normalizeInvoker, pk, type Invoker } from "@streamflow/common";
 
-import { createClientFromEnv, type Env, type InstructionResult, type Invoker } from "./types.js";
+import { createClientFromEnv, type Env, type InstructionResult } from "./types.js";
 
 /** `stakeEntry` is the stake entry PDA. */
 export interface IRequestUnstakeParams {

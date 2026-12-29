@@ -20,7 +20,6 @@ export type {
   FundRewardPoolParams,
   InstructionGroupsResult,
   InstructionResult,
-  Invoker,
   NewStakePool,
   RewardPoolRef,
   StakePoolInput,

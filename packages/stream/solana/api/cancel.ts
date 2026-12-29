@@ -1,7 +1,7 @@
-import { normalizeInvoker } from "@streamflow/common";
+import { normalizeInvoker, type Invoker } from "@streamflow/common";
 
 import type { ICancelData } from "../types.js";
-import type { Env, InstructionResult, Invoker } from "./types.js";
+import type { Env, InstructionResult } from "./types.js";
 import { createClientFromEnv } from "./types.js";
 
 /** Builds cancel instructions for one stream. Price streams use the aligned v1 cancel; cancel_v2 is not exposed. */

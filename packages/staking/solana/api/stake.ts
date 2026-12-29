@@ -1,11 +1,11 @@
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { type PublicKey } from "@solana/web3.js";
-import { checkOrCreateAtaBatch, normalizeInvoker, pk } from "@streamflow/common";
+import { checkOrCreateAtaBatch, normalizeInvoker, pk, type Invoker } from "@streamflow/common";
 import type BN from "bn.js";
 
 import { type SolanaStakingClient } from "../client.js";
 import { deriveStakeMintPDA } from "../lib/derive-accounts.js";
-import { createClientFromEnv, type Env, type InstructionResult, type Invoker, type RewardPoolRef } from "./types.js";
+import { createClientFromEnv, type Env, type InstructionResult, type RewardPoolRef } from "./types.js";
 
 export interface IStakeParams {
   stakePool: string | PublicKey;

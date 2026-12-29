@@ -6,8 +6,6 @@ import { SolanaDistributorClient } from "../clients/index.js";
 
 export const DEFAULT_AIRDROP_API_URL = "https://api-public.streamflow.finance";
 
-export type { Invoker } from "@streamflow/common";
-
 type EnvBase = {
   programId?: PublicKey | string;
   commitment?: Commitment;

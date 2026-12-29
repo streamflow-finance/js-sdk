@@ -5,8 +5,6 @@ import type BN from "bn.js";
 import { SolanaStakingClient } from "../client.js";
 import type { ClawbackRewardPoolArgs, CreateStakePoolArgs, FundPoolArgs } from "../types.js";
 
-export type { Invoker } from "@streamflow/common";
-
 type ProgramIds = {
   stakePool?: string;
   rewardPool?: string;

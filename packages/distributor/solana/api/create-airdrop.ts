@@ -1,9 +1,9 @@
 import { type PublicKey } from "@solana/web3.js";
-import { normalizeInvoker } from "@streamflow/common";
+import { normalizeInvoker, type Invoker } from "@streamflow/common";
 
 import type { ICreateDistributorData } from "../types.js";
 import type { ICreateAirdropTreeResult } from "./create-airdrop-tree.js";
-import type { Env, InstructionResult, Invoker } from "./types.js";
+import type { Env, InstructionResult } from "./types.js";
 import { createClientFromEnv } from "./types.js";
 
 /**

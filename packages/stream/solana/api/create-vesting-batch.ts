@@ -1,9 +1,10 @@
 import { type PublicKey } from "@solana/web3.js";
 import BN from "bn.js";
+import { type Invoker } from "@streamflow/common";
 
 import type { ICreateMultipleLinearStreamData, IRecipient } from "../types.js";
 import { computeAmountPerPeriod, resolveDuration } from "./create-vesting.js";
-import type { BatchInstructionResult, Env, Invoker, NativeOptions } from "./types.js";
+import type { BatchInstructionResult, Env, NativeOptions } from "./types.js";
 import { createBatch } from "./create-batch.js";
 
 /** One recipient in a vesting batch. */

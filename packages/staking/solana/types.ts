@@ -1,11 +1,6 @@
 import { type Address, type IdlAccounts } from "@coral-xyz/anchor";
 import { type Keypair, type PublicKey } from "@solana/web3.js";
-import {
-  type IInteractExt as CommonIInteractExt,
-  type IPrepareExt,
-  type ITransactionResult,
-  type IPrepareResult,
-} from "@streamflow/common";
+import { type IInteractExt, type IPrepareExt, type ITransactionResult, type IPrepareResult } from "@streamflow/common";
 import type BN from "bn.js";
 
 import { type RewardPool as RewardPoolIDL } from "./descriptor/reward_pool.js";
@@ -18,8 +13,6 @@ export type RewardEntry = IdlAccounts<RewardPoolIDL>["rewardEntry"];
 export type RewardPool = IdlAccounts<RewardPoolIDL>["rewardPool"];
 export type FeeValue = IdlAccounts<FeeManagerIDL>["feeValue"];
 export type DefaultFeeValueConfig = IdlAccounts<FeeManagerIDL>["config"];
-
-export type IInteractExt = CommonIInteractExt;
 
 /** The staker may differ from the payer; `authority` is the staker when it does. */
 export interface IInteractWithAurhorityExt extends IInteractExt {

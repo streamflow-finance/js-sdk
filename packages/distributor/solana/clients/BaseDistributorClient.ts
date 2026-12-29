@@ -33,6 +33,7 @@ import {
   type ITransactionExtResolved,
   type PartnerOracle,
   buildPartnerOracle,
+  type IInteractExt,
 } from "@streamflow/common";
 import BN from "bn.js";
 import type PQueue from "p-queue";
@@ -64,7 +65,6 @@ import type {
   IEnableKycData,
   IGetClaimData,
   IGetDistributors,
-  IInteractExt,
   IPrepareCreateExt,
   IPrepareInteractExt,
   IRequestClawbackData,

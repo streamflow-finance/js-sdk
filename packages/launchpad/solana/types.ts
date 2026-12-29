@@ -1,5 +1,4 @@
 import { type Address, type IdlAccounts } from "@coral-xyz/anchor";
-import { type IInteractExt as CommonIInteractExt } from "@streamflow/common";
 import { type OracleTypeName } from "@streamflow/stream";
 import type BN from "bn.js";
 
@@ -7,8 +6,6 @@ import type { StreamflowLaunchpad } from "./descriptor/streamflow_launchpad.js";
 
 export type Launchpad = IdlAccounts<StreamflowLaunchpad>["launchpad"];
 export type DepositAccount = IdlAccounts<StreamflowLaunchpad>["depositAccount"];
-
-export type IInteractExt = CommonIInteractExt;
 
 interface ILaunchpad {
   launchpad: Address;

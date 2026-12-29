@@ -1,7 +1,7 @@
-import { normalizeInvoker } from "@streamflow/common";
+import { normalizeInvoker, type Invoker } from "@streamflow/common";
 
 import type { ITopUpData } from "../types.js";
-import type { Env, InstructionResult, Invoker, NativeOptions } from "./types.js";
+import type { Env, InstructionResult, NativeOptions } from "./types.js";
 import { createClientFromEnv } from "./types.js";
 
 /** Builds topup instructions for one stream. */
