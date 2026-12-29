@@ -1,5 +1,5 @@
 {
   "title": "AI & Developer Tools",
   "icon": "Bot",
-  "pages": ["llms-txt", "ai-skills", "get-dev-help"]
+  "pages": ["llms-txt", "ai-skills", "streamflow-mcp", "get-dev-help"]
 }

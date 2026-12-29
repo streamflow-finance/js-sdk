@@ -1,0 +1,207 @@
+---
+title: Streamflow MCP
+description: Connect an AI client to the Streamflow MCP server to resolve Solana tokens and prepare Streamflow token lock transactions for your wallet to sign.
+---
+
+import { Tab, Tabs } from "fumadocs-ui/components/tabs";
+import { Step, Steps } from "fumadocs-ui/components/steps";
+
+Connect an AI client to the Streamflow MCP server at `https://mcp.streamflow.finance/mcp` to resolve Solana tokens and prepare token lock transactions with four tools, without giving the server a key. The server prepares; your wallet signs and sends.
+
+## Prepare a token lock in four steps
+
+<Steps>
+<Step>
+
+### Connect in `mcp.json`
+
+Add the server to `mcp.json`. You do not need authentication, an API key, a wallet, or Cloudflare Access.
+
+```json
+{
+  "mcpServers": {
+    "streamflow": {
+      "type": "streamable-http",
+      "url": "https://mcp.streamflow.finance/mcp"
+    }
+  }
+}
+```
+
+</Step>
+<Step>
+
+### Resolve the token
+
+A symbol is not a mint: call `resolve_token` first and use the returned `mint`.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "resolve_token",
+    "arguments": { "query": "USDC", "cluster": "mainnet", "limit": 2 }
+  }
+}
+```
+
+</Step>
+<Step>
+
+### Build the lock transaction
+
+Call `build_lock_transaction` with the mint, decimal `amount`, future `unlockDate` ISO 8601 UTC, and `sender`; each call builds a different transaction, partially signed with the ephemeral metadata key.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 4,
+  "method": "tools/call",
+  "params": {
+    "name": "build_lock_transaction",
+    "arguments": {
+      "token": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1vM",
+      "amount": "100",
+      "unlockDate": "2027-01-01T00:00:00Z",
+      "sender": "SenderWalletAddress...",
+      "recipient": "RecipientWalletAddress...",
+      "cluster": "mainnet"
+    }
+  }
+}
+```
+
+</Step>
+<Step>
+
+### Sign and send with your own wallet
+
+Deserialize the base64 transaction, sign with the sender, and submit with web3.js.
+
+```ts
+import { Connection, VersionedTransaction } from "@solana/web3.js";
+
+const connection = new Connection("https://api.mainnet-beta.solana.com", "confirmed");
+const transaction = VersionedTransaction.deserialize(Buffer.from(transactionBase64, "base64"));
+transaction.sign([sender]);
+const signature = await connection.sendTransaction(transaction);
+await connection.confirmTransaction(
+  {
+    signature,
+    blockhash: transaction.message.recentBlockhash,
+    lastValidBlockHeight,
+  },
+  "confirmed",
+);
+```
+
+</Step>
+</Steps>
+
+## Why use the MCP server
+
+- Calling the app or building a lock by hand leaves the agent to resolve symbols and assemble parameters; these tools return the transaction your wallet signs.
+- `create_lock_link` returns an app URL for review and signing; `build_lock_transaction` returns the base64 transaction, `lockId`, and `lastValidBlockHeight`.
+
+## Limits and trade-offs
+
+- Prepare-only: the server never signs for you or sends transactions; it signs only with a fresh ephemeral metadata keypair, so sign and send within about a minute (`lastValidBlockHeight`).
+- The rate limit is approximate (see Troubleshooting). There is no origin policy: the server admits browser clients like any other, reads no cookies or credentials, and keeps no per-user state.
+- Scope is token locks only on `mainnet` and `devnet`; use the SDK directly for streams, vesting, airdrop or distributor, staking, or launchpad, or server-side sending.
+
+## Tools, inputs, and outputs
+
+Every tool returns `content[0].text` as a human summary. Every tool except `send_feedback` also returns `structuredContent`. Validation failures return `isError: true` with the message text instead of throwing.
+
+| Tool                     | Purpose                                                      | Returns                              |
+| ------------------------ | ------------------------------------------------------------ | ------------------------------------ |
+| `resolve_token`          | Turns a symbol, name, or mint into mint candidates           | `candidates` and `source`            |
+| `create_lock_link`       | Builds an app link where the user reviews and signs the lock | `url` and `intent`                   |
+| `build_lock_transaction` | Builds an unsigned lock transaction funded by the sender     | Base64 transaction and lock metadata |
+| `send_feedback`          | Writes feedback to the Worker log sink                       | Feedback text                        |
+
+Tool schemas come from `tools/list`, which every MCP client reads on connect.
+
+### `resolve_token`
+
+Turns a symbol, name, or mint into mint candidates, preferring tokens that an optional wallet holds. It creates nothing.
+
+The schema is strict. A result has `source` and `candidates`: `candidates` lists the matching tokens, and `source` distinguishes wallet-held tokens (`"wallet"`) from search results (`"search"`). An empty result returns the text `No matching tokens found. Ask the user for the token's mint address.` The tool is annotated as read-only, idempotent, and open-world. For `{"query":"USDC","limit":2}`, the first candidate is `USD Coin (USDC): EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1vM, verified`.
+
+### `create_lock_link`
+
+Builds an `https://app.streamflow.finance/lock-tokens/sign?...` URL where the user reviews and signs the lock. It creates nothing on-chain.
+
+The inputs use a strict schema. A bare `YYYY-MM-DD` `unlockDate` means 00:00 UTC. The tool returns the URL and the lock intent. The app origin defaults to `https://app.streamflow.finance`.
+
+### `build_lock_transaction`
+
+Builds an unsigned Solana lock transaction funded by `sender`. The server never signs for the sender and never sends the transaction. Locks it prepares are regular Streamflow token locks: `buildLockParams` sets `cancelableBySender: false`, so the sender cannot cancel the lock.
+
+The tool returns the base64 `transaction`, `lockId`, `signUrl`, and `lastValidBlockHeight`. The fee payer is the sender.
+
+The tool reads the mint through RPC; if the cluster has no RPC configured, it returns `Solana cluster not configured: <cluster>`. The server signs only with a fresh metadata keypair it generates for the lock's metadata account, so the sender's signature is absent. The transaction is partially signed by the server's ephemeral metadata key; the sender must sign and send within about a minute (`lastValidBlockHeight`). The tool is not idempotent: each call builds a different transaction.
+
+### `send_feedback`
+
+Writes up to 2000 characters of feedback to the Worker's log sink. It returns the text `Feedback received.` and is not read-only.
+
+## Connect by CLI or raw HTTP
+
+The transport is Streamable HTTP at `POST /mcp`. Responses use `text/event-stream` with `data:` lines. There is no SSE-only legacy endpoint and no stdio transport.
+
+<Tabs items={["Claude Code", "curl"]}>
+<Tab value="Claude Code">
+
+```bash
+claude mcp add --transport http streamflow https://mcp.streamflow.finance/mcp
+```
+
+</Tab>
+<Tab value="curl">
+
+```bash
+curl -X POST https://mcp.streamflow.finance/mcp \
+  -H "content-type: application/json" \
+  -H "accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}}'
+```
+
+The `initialize` request returns 200 with an SSE response and the requested protocol version `2025-06-18`.
+
+</Tab>
+</Tabs>
+
+## Troubleshooting
+
+### Requests that break a product rule
+
+- **Unlock date:** a past date returns `unlockDate must be in the future`; a malformed date returns `Unlock date must be a valid ISO-8601 datetime`.
+- **Too many decimals:** `Amount has more than <n> decimal places`.
+- **Listing a non-transferable lock:** `A lock that can be listed for trading must be transferable by the recipient`.
+- **Unknown token:** `resolve_token` returns `No matching tokens found. Ask the user for the token's mint address.`
+- **Invalid addresses:** `Address must be a valid Solana address` and `Token mint must be a valid Solana address`.
+- **Invalid cluster input:** `Cluster must be 'mainnet' or 'devnet'`.
+
+### Technical barriers
+
+- **Rate limit (approximate):** the server is configured for 50 requests per 10 seconds per `cf-connecting-ip`, but Cloudflare's rate limiting is approximate and counted per location, so it is not a hard cap; throttle on the client side. The rate limit applies to every client. A throttled request returns 429 with body `{"error":"rate_limited"}` and header `retry-after: 10`.
+- **HTTP errors:** 404 returns `{"error":"not_found"}`, and 500 or 502 returns `{"error":"internal_error"}`.
+- **Cluster not configured:** `build_lock_transaction` returns `Solana cluster not configured: <cluster>` when the cluster has no RPC configured.
+
+## What the server records
+
+PostHog records tool-call events, including tool parameters, responses, and error messages. Context, model name, and conversation id are off. The server never holds keys, so none are logged.
+
+Sentry records errors only. It drops request data, console breadcrumbs, and fetch breadcrumbs.
+
+`send_feedback` writes up to 2000 characters to the Worker's log sink and returns `Feedback received.`
+
+## Discovery documents describe the server
+
+The server identifies itself as `streamflow-agent` version `0.0.1`. The registry name is `finance.streamflow/mcp` with registry version `0.1.0`.
+
+- `GET /.well-known/ai-catalog.json` returns an AI Catalog v0.9 document with content type `application/ai-catalog+json`. It has one entry pointing at the server card. The display name is `Streamflow - Solana token locks`, and the catalog identifier is `did:web:mcp.streamflow.finance`.
+- `GET /mcp/server-card` returns the current SEP-2127 server card with content type `application/mcp-server-card+json`, ETag and 304 support, and CORS including `If-None-Match`. A client can rely on the card version equaling `serverInfo.version`; the card's supported protocol version list is its own claim, while `2025-06-18` is the version verified to negotiate.

@@ -1,0 +1,276 @@
+---
+title: "Guide: Claim an Airdrop"
+description: Claim a Merkle airdrop allocation, claw back unclaimed tokens, and close individual claims with the composable API or SolanaDistributorClient.
+---
+
+import { Step, Steps } from "fumadocs-ui/components/steps";
+import { Tab, Tabs } from "fumadocs-ui/components/tabs";
+
+Claim a Merkle airdrop allocation, claw back unclaimed tokens after the clawback start, and close individual claims with `@streamflow/distributor`. Pass an explicit proof when you have one; the API fetches proof and amounts, and old program versions still charge a SOL claim fee.
+
+<Tabs items={["Composable API", "SolanaDistributorClient"]}>
+<Tab value="Composable API">
+
+The composable API stops at instructions: it has no `buildTransaction`, `sign`, or `execute` helpers, so you build, sign, and send with web3.js.
+
+<Steps>
+<Step>
+
+### Set up and fetch the claimant
+
+Set up the connection, invoker, and env, then fetch the claimant from the API or use your own proof.
+
+```ts
+import { Connection, Keypair, TransactionMessage, VersionedTransaction } from "@solana/web3.js";
+import { ICluster } from "@streamflow/common";
+import { claimAirdrop, clawbackAirdrop } from "@streamflow/distributor/solana/api";
+
+const connection = new Connection("https://api.devnet.solana.com", "confirmed");
+const invoker = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(process.env.KEYPAIR!)));
+const env = {
+  connection,
+  cluster: ICluster.Devnet,
+  programId: "MErKy6nZVoVAkryxAejJz2juifQ4ArgLgHmaJCQkU7N",
+};
+const distributorAddress = "DistributorAddress...";
+const claimantAddress = "ClaimantWalletAddress...";
+
+const res = await fetch(
+  `https://api-public.streamflow.finance/v2/api/airdrops/${distributorAddress}/claimants/${claimantAddress}`,
+);
+if (res.status === 404) {
+  throw new Error("Not eligible");
+}
+const claimant = await res.json();
+console.log(claimant.amountUnlocked, claimant.amountLocked, claimant.proof);
+```
+
+</Step>
+<Step>
+
+### Claim the allocation
+
+`claimAirdrop` returns `{ instructions }` and never sends a transaction.
+
+```ts
+const { instructions } = await claimAirdrop(
+  {
+    distributorAddress,
+    proof: claimant.proof,
+    amountUnlocked: claimant.amountUnlocked,
+    amountLocked: claimant.amountLocked,
+  },
+  invoker,
+  env,
+);
+```
+
+</Step>
+<Step>
+
+### Sign and send the claim
+
+The distributor API has no `buildTransaction` helper. Sign and send with web3.js.
+
+```ts
+const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
+const messageV0 = new TransactionMessage({
+  payerKey: invoker.publicKey,
+  recentBlockhash: blockhash,
+  instructions,
+}).compileToV0Message();
+const transaction = new VersionedTransaction(messageV0);
+transaction.sign([invoker]);
+const signature = await connection.sendTransaction(transaction);
+await connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, "confirmed");
+```
+
+</Step>
+<Step>
+
+### After claiming: claw back
+
+After `clawbackStartTs`, the sender can return unclaimed tokens with `clawbackAirdrop`; sign and send it with web3.js as in step 3. `closeClaim` closes one allocation without closing the distributor; it is a client method, not part of the composable API, so use the SolanaDistributorClient tab for it.
+
+```ts
+const { instructions: clawbackInstructions } = await clawbackAirdrop({ distributorAddress }, invoker, env);
+
+const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
+const messageV0 = new TransactionMessage({
+  payerKey: invoker.publicKey,
+  recentBlockhash: blockhash,
+  instructions: clawbackInstructions,
+}).compileToV0Message();
+const transaction = new VersionedTransaction(messageV0);
+transaction.sign([invoker]);
+const signature = await connection.sendTransaction(transaction);
+await connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, "confirmed");
+```
+
+</Step>
+</Steps>
+
+</Tab>
+<Tab value="SolanaDistributorClient">
+
+`SolanaDistributorClient.claim()` builds, signs, and submits the transaction in one call.
+
+<Steps>
+<Step>
+
+### Import and initialize
+
+Initialize the client and fetch the claimant from the API.
+
+```ts
+import { Keypair } from "@solana/web3.js";
+import { ICluster } from "@streamflow/common";
+import { SolanaDistributorClient } from "@streamflow/distributor/solana";
+
+const invoker = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(process.env.KEYPAIR!)));
+
+const client = new SolanaDistributorClient({
+  clusterUrl: "https://api.devnet.solana.com",
+  cluster: ICluster.Devnet,
+  apiUrl: "https://api-public.streamflow.finance",
+});
+const distributorAddress = "DistributorAddress...";
+const claimantAddress = "ClaimantWalletAddress...";
+
+const res = await fetch(
+  `https://api-public.streamflow.finance/v2/api/airdrops/${distributorAddress}/claimants/${claimantAddress}`,
+);
+if (res.status === 404) {
+  throw new Error("Not eligible");
+}
+const claimant = await res.json();
+```
+
+</Step>
+<Step>
+
+### Claim the allocation
+
+`client.claim(data, { invoker })` builds, signs, and sends the transaction. `data` is `IClaimData`: `id`, `amountUnlocked`, `amountLocked`, `claimableAmount`, `proof`, and optional `attestation` and `partnerLink`. The amounts and proof are `BN` values and `number[][]` as returned by the API or your own tree.
+
+```ts
+import BN from "bn.js";
+
+const claimData = {
+  id: distributorAddress,
+  proof: claimant.proof,
+  amountUnlocked: new BN(claimant.amountUnlocked),
+  amountLocked: new BN(claimant.amountLocked),
+  claimableAmount: new BN(claimant.amountUnlocked).add(new BN(claimant.amountLocked)),
+};
+
+const claimRes = await client.claim(claimData, { invoker });
+
+console.log(claimRes.txId);
+```
+
+</Step>
+<Step>
+
+### After claiming: claw back and close
+
+After `clawbackStartTs`, the sender returns unclaimed tokens with `client.clawback`. `closeClaim` closes one allocation without closing the distributor. Both build, sign, and send in one call.
+
+```ts
+const { txId: clawbackTxId } = await client.clawback({ id: distributorAddress }, { invoker });
+
+const closeRes = await client.closeClaim(
+  {
+    id: distributorAddress,
+    claimant: claimantAddress,
+  },
+  { invoker },
+);
+
+console.log(clawbackTxId, closeRes.txId);
+```
+
+</Step>
+<Step>
+
+### Fine-grained control (optional)
+
+If you need to inspect, compose, or sign the transaction yourself, use `prepareClaimInstructions()`, `prepareClawbackInstructions()`, or `prepareCloseClaimInstructions()`:
+
+```ts
+const claimIxs = await client.prepareClaimInstructions(claimData, {
+  invoker: { publicKey: invoker.publicKey },
+});
+
+const clawbackIxs = await client.prepareClawbackInstructions(
+  { id: distributorAddress },
+  { invoker: { publicKey: invoker.publicKey } },
+);
+
+const closeIxs = await client.prepareCloseClaimInstructions(
+  { id: distributorAddress, claimant: claimantAddress },
+  { invoker: { publicKey: invoker.publicKey } },
+);
+
+// each returns TransactionInstruction[] - add to any transaction
+```
+
+</Step>
+</Steps>
+
+</Tab>
+</Tabs>
+
+## Why this path
+
+- Passing your own proof avoids the API lookup; without `proof`, `claimAirdrop` fetches proof and amounts, throws on an API miss, and still uses the invoker as claimant.
+- Composable `claimAirdrop` returns `{ instructions }`; client `claim` builds, signs, and sends in one call.
+
+## Limits and trade-offs
+
+- The API data is off-chain and can be out of date; use your own Merkle tree and proof instead.
+- A distributor with `programVersion < 1` still charges a SOL claim fee even with an explicit proof; `programVersion >= 1` has no fee.
+- Use client `claim` for one call. Pass `claimableAmount` only to size the legacy SOL claim fee; the program computes the released amount.
+
+## Where the proof and amounts come from
+
+The Streamflow API exposes `get_claimant_by_address` at `GET /v2/api/airdrops/{distributorAddress}/claimants/{claimantAddress}`. The endpoint returns 404 when the address is not eligible and 200 when it is eligible, with `distributorAddress`, `address`, `amountUnlocked`, `amountLocked`, and `proof`. `claimAirdrop` makes the same request when you omit `proof`. Pass `apiKey` in `env` to send the `x-api-key` header.
+
+`ClaimAirdropParams` is a union with two forms:
+
+- With a proof: `distributorAddress`, `proof`, `amountUnlocked`, `amountLocked`, and optional `claimableAmount`.
+- Without a proof: `distributorAddress`, optional `claimantAddress`, and optional `claimableAmount`. The SDK fetches the proof and amounts from the API.
+
+`claimantAddress` only selects whose proof is fetched; the claim still uses the invoker as the claimant. When omitted, it defaults to the invoker public key. `claimableAmount` only sizes the legacy SOL claim fee; the program computes the released amount itself. When omitted, it defaults to `amountUnlocked + amountLocked`.
+
+In the explicit-proof form, `amountUnlocked`, `amountLocked`, and `claimableAmount` use the `AmountLike` type; `claimAirdrop` converts them with `toBN`. Without `proof`, `claimAirdrop` throws when the API has no entry for the claimant. A proof you pass yourself is checked on chain, and the thrown error includes the API status and body.
+
+## Let the SDK fetch the proof
+
+Omit `proof` to let `claimAirdrop` fetch the proof and amounts for `claimantAddress`:
+
+```ts
+const { instructions } = await claimAirdrop({ distributorAddress, claimantAddress }, invoker, env);
+```
+
+## Legacy claim fee
+
+`fetchAirdropFee(distributorId, apiUrl, apiKey?, fetchFn?)` requests `GET {apiUrl}/v2/api/airdrops/{distributorId}/fees`, adds `x-api-key` when `apiKey` is set, and returns `AirdropFeeResponse`: `claimFee`, optional `claimFeeDynamic` (`minPrice`, `maxPrice`, `allocationFactor`), and `isCustom`. It throws on a non-OK response. This helper reads claim fees, not creation fees.
+
+`prepareClaimInstructions` appends a SOL fee instruction when the on-chain distributor has `programVersion < 1` (`SOL_FEE_PROGRAM_VERSION = 1`). For new distributors (`programVersion >= 1`) there is no fee instruction. The legacy path runs for old program versions even when you pass an explicit proof. It resolves the fee through `resolveAirdropFeeLamportsUsingApi` (which calls `fetchAirdropFee` and token prices), falls back to the minimum fee on error, and transfers the fee to `STREAMFLOW_TREASURY_PUBLIC_KEY`. The fee payer is `extParams.feePayer ?? invoker.publicKey`.
+
+```ts
+import { fetchAirdropFee } from "@streamflow/distributor/solana";
+
+const fee = await fetchAirdropFee(
+  distributorAddress,
+  "https://api-public.streamflow.finance",
+  process.env.STREAMFLOW_API_KEY,
+);
+```
+
+## Clawback and close details
+
+`clawbackAirdrop(params, invoker, env)` returns `{ instructions }` for the v1 `clawback` instruction from the vault to `clawbackReceiver`. `IClawbackAirdropParams` has one field, `distributorAddress: string`, and the function returns `InstructionResult`: `{ instructions }`. The invoker must be the admin, or the program clawback authority after a request and delay. Auto-claim distributors need `clawback_v2`.
+
+`closeClaim` stays on the client and closes one allocation for one claimant. It does not close the distributor. `data` is `ICloseClaimData`: required `id` and `claimant`, with all other `IClaimData` fields optional. It returns `ITransactionResult` with `ixs` and `txId`. The admin can close without a proof; the claimant passes a proof and amounts.

@@ -1,0 +1,130 @@
+---
+title: Airdrops
+description: Create a Merkle airdrop, claim an allocation, or claw back unclaimed tokens with @streamflow/distributor.
+---
+
+Use `@streamflow/distributor` to create a Merkle airdrop for many recipients or claim an allocation. The sender pays a constant creation fee and each recipient pays gas; composable helpers work with your own wallet, and client methods send in one call.
+
+## Run an airdrop in four steps
+
+1. To build the tree, call `createAirdropTree`, or supply your own `root`, `maxNumNodes`, `maxTotalClaim`, `mint`, and `version` in `ICreateDistributorData`. See [Create an airdrop](/docs/core-concepts/airdrops/guides/create-airdrop).
+2. To create and fund the airdrop, call `createAirdrop` for `{ instructions, distributorPublicKey }`, or `SolanaDistributorClient.create` to send. See [Create an airdrop](/docs/core-concepts/airdrops/guides/create-airdrop).
+3. To claim, call `claimAirdrop` with a proof or API lookup, or `client.claim`. See [Claim an airdrop](/docs/core-concepts/airdrops/guides/claim-airdrop).
+4. After `clawbackStartTs`, call `clawbackAirdrop`; to close one allocation, call `closeClaim`. See [Claim an airdrop](/docs/core-concepts/airdrops/guides/claim-airdrop).
+
+```ts
+import {
+  Connection,
+  Keypair,
+  TransactionMessage,
+  VersionedTransaction,
+  type TransactionInstruction,
+} from "@solana/web3.js";
+import { ICluster } from "@streamflow/common";
+import { claimAirdrop, createAirdrop, createAirdropTree } from "@streamflow/distributor/solana/api";
+
+const connection = new Connection("https://api.devnet.solana.com", "confirmed");
+const sender = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(process.env.SENDER_KEYPAIR!)));
+const recipient = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(process.env.RECIPIENT_KEYPAIR!)));
+const env = {
+  connection,
+  cluster: ICluster.Devnet,
+  programId: "MErKy6nZVoVAkryxAejJz2juifQ4ArgLgHmaJCQkU7N",
+  apiKey: process.env.STREAMFLOW_API_KEY,
+};
+
+async function signAndSend(signer: Keypair, instructions: TransactionInstruction[]): Promise<string> {
+  const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
+  const messageV0 = new TransactionMessage({
+    payerKey: signer.publicKey,
+    recentBlockhash: blockhash,
+    instructions,
+  }).compileToV0Message();
+  const transaction = new VersionedTransaction(messageV0);
+  transaction.sign([signer]);
+  const signature = await connection.sendTransaction(transaction);
+  await connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, "confirmed");
+  return signature;
+}
+
+const tree = await createAirdropTree(
+  {
+    // amounts are in the mint's base units (divide by 10^decimals for the token amount)
+    recipients: [
+      { pubkey: recipient.publicKey.toBase58(), amountUnlocked: 0, amountLocked: 1_500_000, category: "Staker" },
+    ],
+    name: "Community Airdrop",
+    mint: "TokenMintAddress...",
+    apiKey: process.env.STREAMFLOW_API_KEY!,
+  },
+  { apiUrl: "https://api-public.streamflow.finance" },
+);
+
+const { instructions, distributorPublicKey } = await createAirdrop(
+  {
+    tree,
+    unlockPeriod: 86_400, // 1 day, in seconds
+    startVestingTs: 1_735_689_600, // 2025-01-01 00:00 UTC (unix seconds)
+    endVestingTs: 1_767_225_600, // 2026-01-01 00:00 UTC (unix seconds)
+    clawbackStartTs: 1_767_225_600, // 2026-01-01 00:00 UTC (unix seconds)
+    claimsClosableByAdmin: true,
+  },
+  sender,
+  env,
+);
+await signAndSend(sender, instructions);
+
+const { instructions: claimInstructions } = await claimAirdrop(
+  { distributorAddress: distributorPublicKey.toBase58() },
+  recipient,
+  env,
+);
+await signAndSend(recipient, claimInstructions);
+```
+
+## Why this path
+
+- If you take the raw path, you supply the tree and proofs yourself; the SDK never computes a Merkle root or proof, and `createAirdropTree` plus `claimAirdrop` fetch them from the API.
+- Composable helpers return instructions and never send; client `create` and `claim` build, sign, and send in one call, which is simpler but gives you less control.
+
+## Limits and trade-offs
+
+- `createAirdrop` has no `isNative` option; use client `create` with `isNative: true` for native SOL.
+- Before calling the API, add the 0.19% treasury row to recipients; the SDK does not add it (Streamflow's public airdrop doc).
+- Price-based distributions use `SolanaAlignedDistributorClient`; composable helpers target the standard distributor.
+
+## Clients and program IDs
+
+`@streamflow/distributor` ships two client classes that share `BaseDistributorClient`:
+
+- `SolanaDistributorClient` creates, claims, claws back, closes, and queries standard Merkle distributors.
+- `SolanaAlignedDistributorClient` extends the base client for price-based (aligned) distributions.
+
+Program IDs from `packages/distributor/solana/constants.ts:32-51`:
+
+| Program                          | Mainnet                                       | Devnet, Testnet, Local                        |
+| -------------------------------- | --------------------------------------------- | --------------------------------------------- |
+| `DISTRIBUTOR_PROGRAM_ID`         | `MErKy6nZVoVAkryxAejJz2juifQ4ArgLgHmaJCQkU7N` | `MErKy6nZVoVAkryxAejJz2juifQ4ArgLgHmaJCQkU7N` |
+| `ALIGNED_DISTRIBUTOR_PROGRAM_ID` | `aMERKpFAWoChCi5oZwPvgsSCoGpZKBiU7fi76bdZjt2` | `aMERKpFAWoChCi5oZwPvgsSCoGpZKBiU7fi76bdZjt2` |
+| `PARTNER_ORACLE_PROGRAM_ID`      | `pardpVtPjC8nLj1Dwncew62mUzfChdCX1EaoZe8oCAa` | `pardoTarcc6HKsPcbXkVycxsJsoN9QEzrdHgVdHAGY3` |
+
+## Instant and vested schedules
+
+`buildAirdropSchedule` picks the schedule from the timestamps. When `endVestingTs` equals `startVestingTs`, the airdrop is instant: `resolveVestingParams` sets `unlockPeriod` to `1` and sets the end to the start. Otherwise the airdrop is vested, with `unlockPeriod`, `startVestingTs`, and `endVestingTs` passed through.
+
+## Tree and distributor building blocks
+
+1. To build the Merkle tree, call `createAirdropTree` with recipients, a name, a mint, and an API key. It posts a CSV to the Streamflow API and returns `merkleRoot`, `maxNumNodes`, `maxTotalClaim`, `address`, `mint`, and `version`. You can also build the tree yourself and supply those fields in `ICreateDistributorData`.
+2. To create the distributor on chain, call the composable `createAirdrop(params, invoker, env)` to get `{ instructions, distributorPublicKey }`, or call `SolanaDistributorClient.create(data, { invoker })` to build, sign, and send in one call.
+
+## What the SDK does not do
+
+The SDK never computes a Merkle root or Merkle proofs. A root comes from the API response in `createAirdropTree` or from the `root` you pass in `ICreateDistributorData`, and a proof comes from the `proof` you pass in `IClaimData` or from the API lookup inside `claimAirdrop`.
+
+## Guides and examples
+
+- [Create an airdrop](/docs/core-concepts/airdrops/guides/create-airdrop)
+- [Claim an airdrop](/docs/core-concepts/airdrops/guides/claim-airdrop)
+- [examples/airdrop-create-ts-esm-unbundled in the js-sdk repository](https://github.com/streamflow-finance/js-sdk/tree/22cacbe3a6f16c78088d80299c76b13e3c5cb519/examples/airdrop-create-ts-esm-unbundled)
+- [examples/airdrop-claim-ts-esm-unbundled in the js-sdk repository](https://github.com/streamflow-finance/js-sdk/tree/22cacbe3a6f16c78088d80299c76b13e3c5cb519/examples/airdrop-claim-ts-esm-unbundled)
+- [@streamflow/distributor README](https://github.com/streamflow-finance/js-sdk/tree/master/packages/distributor)
