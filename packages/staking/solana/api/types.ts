@@ -44,7 +44,7 @@ export interface InstructionGroupsResult {
   rewardPool?: PublicKey;
 }
 
-/** Instructions a wrapper returns for one transaction, with optional signers. */
+/** All instructions fit one transaction; flows that need several return `InstructionGroupsResult`. */
 export interface InstructionResult {
   instructions: TransactionInstruction[];
   signers?: Keypair[];

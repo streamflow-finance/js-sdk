@@ -6,8 +6,6 @@ import type { ContinuousStakePoolResult, CreateContinuousStakePoolParams, Env, I
 import { createClientFromEnv, findFreeStakePoolNonce, isStakePoolRef } from "./types.js";
 
 /**
- * Builds the instruction groups for creating a continuous stake pool with a dynamic reward pool and
- * its fund delegate, or for adding that reward pool and fund delegate to an existing stake pool.
  * Each group comes from one client `prepare*` call and must be sent as a separate transaction.
  *
  * Dynamic pools credit all funding received before any stake exists to the first depositor
