@@ -4,3 +4,5 @@ pnpm-lock.yaml
 /.nx/workspace-data
 packages/docs/.react-router/**
 packages/docs/.source/**
+packages/docs/build/**
+packages/docs/.wrangler/**
