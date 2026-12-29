@@ -1,9 +1,11 @@
+import { type SignerWalletAdapter } from "@solana/wallet-adapter-base";
 import {
   type TransactionInstruction,
   type AccountInfo,
   type BlockhashWithExpiryBlockHeight,
   type Commitment,
   type Context,
+  type Keypair,
   type PublicKey,
   type VersionedTransaction,
 } from "@solana/web3.js";
@@ -58,8 +60,14 @@ export type Invoker = {
   publicKey: string | PublicKey | null;
 };
 
-export interface IInteractExt extends ITransactionExt {
+/** Enough to build instructions; no signing API needed. */
+export interface IPrepareExt extends ITransactionExt {
   invoker: Invoker;
+}
+
+/** For methods that sign and send. */
+export interface IInteractExt extends ITransactionExt {
+  invoker: SignerWalletAdapter | Keypair;
 }
 
 export interface Account {

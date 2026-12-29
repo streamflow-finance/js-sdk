@@ -1,7 +1,11 @@
 import { type Address, type IdlAccounts } from "@coral-xyz/anchor";
-import { type SignerWalletAdapter } from "@solana/wallet-adapter-base";
 import { type Keypair, type PublicKey } from "@solana/web3.js";
-import { type ITransactionExt, type ITransactionResult, type IPrepareResult } from "@streamflow/common";
+import {
+  type IInteractExt as CommonIInteractExt,
+  type IPrepareExt,
+  type ITransactionResult,
+  type IPrepareResult,
+} from "@streamflow/common";
 import type BN from "bn.js";
 
 import { type RewardPool as RewardPoolIDL } from "./descriptor/reward_pool.js";
@@ -15,9 +19,7 @@ export type RewardPool = IdlAccounts<RewardPoolIDL>["rewardPool"];
 export type FeeValue = IdlAccounts<FeeManagerIDL>["feeValue"];
 export type DefaultFeeValueConfig = IdlAccounts<FeeManagerIDL>["config"];
 
-export interface IInteractExt extends ITransactionExt {
-  invoker: SignerWalletAdapter | Keypair;
-}
+export type IInteractExt = CommonIInteractExt;
 
 /** The staker may differ from the payer; `authority` is the staker when it does. */
 export interface IInteractWithAurhorityExt extends IInteractExt {
@@ -25,12 +27,10 @@ export interface IInteractWithAurhorityExt extends IInteractExt {
   authority?: PublicKey;
 }
 
-export interface IPrepareInteractExt extends Omit<IInteractExt, "invoker"> {
-  invoker: { publicKey: PublicKey | null };
-}
+export type IPrepareInteractExt = IPrepareExt;
 
-export interface IPrepareInteractWithAurhorityExt extends Omit<IInteractWithAurhorityExt, "invoker"> {
-  invoker: { publicKey: PublicKey | null };
+export interface IPrepareInteractWithAurhorityExt extends IPrepareExt {
+  authority?: PublicKey;
 }
 
 export interface BaseStakePoolArgs {

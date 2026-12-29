@@ -40,7 +40,9 @@ import {
   getProgramAccounts,
   invariant,
   type IProgramAccount,
+  type Invoker,
   isDev,
+  normalizeInvoker,
   pk,
   prepareBaseInstructions,
   prepareTransaction,
@@ -337,9 +339,8 @@ export class SolanaStreamClient {
     metadata?: Keypair;
   }> {
     const { partner, amount, tokenProgramId } = data;
-    const { isNative, sender, customInstructions } = extParams;
-
-    assertHasPublicKey(sender, "Sender's PublicKey is not available, check passed wallet adapter!");
+    const { isNative, sender: rawSender, customInstructions } = extParams;
+    const sender = normalizeInvoker(rawSender);
 
     const partnerPublicKey = partner ? new PublicKey(partner) : sender.publicKey;
     const mintPublicKey = new PublicKey(data.tokenId);
@@ -401,7 +402,7 @@ export class SolanaStreamClient {
     hash: string;
     context: any;
   }> {
-    const { sender } = extParams;
+    const sender = normalizeInvoker(extParams.sender);
 
     const { ixs, metadataId, metadata } = await this.buildCreateTransactionInstructions(data, extParams);
 
@@ -503,13 +504,13 @@ export class SolanaStreamClient {
       expiryPercentage,
       floorPrice,
     } = streamParams;
-    const { isNative, sender, computeLimit, computePrice, metadataPubKeys } = extParams;
+    const { isNative, sender: rawSender, computeLimit, computePrice, metadataPubKeys } = extParams;
 
     invariant(
       priceOracle || !oracleType || oracleType === "none",
       "Price oracle is required for the specified oracle type",
     );
-    assertHasPublicKey(sender, "Sender's PublicKey is not available, check passed wallet adapter!");
+    const sender = normalizeInvoker(rawSender);
 
     const recipientPublicKey = new PublicKey(recipient);
     const mintPublicKey = isNative ? NATIVE_MINT : new PublicKey(mint);
@@ -649,9 +650,9 @@ export class SolanaStreamClient {
       tokenProgramId: streamTokenProgramId,
       nonce,
     }: ICreateStreamData,
-    { sender, metadataPubKeys, isNative = false, computePrice, computeLimit }: IPrepareCreateStreamExt,
+    { sender: rawSender, metadataPubKeys, isNative = false, computePrice, computeLimit }: IPrepareCreateStreamExt,
   ): Promise<ICreateStreamInstructions> {
-    assertHasPublicKey(sender, "Sender's PublicKey is not available, check passed wallet adapter!");
+    const sender = normalizeInvoker(rawSender);
 
     const ixs: TransactionInstruction[] = prepareBaseInstructions(this.connection, {
       computePrice,
@@ -811,13 +812,13 @@ export class SolanaStreamClient {
       partnerLink,
       nonce,
     }: ICreateStreamData,
-    { sender, metadataPubKeys, isNative = false, computePrice, computeLimit }: IPrepareCreateStreamExt,
+    { sender: rawSender, metadataPubKeys, isNative = false, computePrice, computeLimit }: IPrepareCreateStreamExt,
   ): Promise<{
     ixs: TransactionInstruction[];
     metadata: Keypair | undefined;
     metadataPubKey: PublicKey;
   }> {
-    assertHasPublicKey(sender, "Sender's PublicKey is not available, check passed wallet adapter!");
+    const sender = normalizeInvoker(rawSender);
 
     const mintPublicKey = new PublicKey(mint);
     const recipientPublicKey = new PublicKey(recipient);
@@ -960,8 +961,8 @@ export class SolanaStreamClient {
   }> {
     const { recipients, ...streamParams } = data;
 
-    const { sender, metadataPubKeys: metadataPubKeysExt, isNative, customInstructions } = extParams;
-    assertHasPublicKey(sender, "Sender's PublicKey is not available, check passed wallet adapter!");
+    const { sender: rawSender, metadataPubKeys: metadataPubKeysExt, isNative, customInstructions } = extParams;
+    const sender = normalizeInvoker(rawSender);
 
     const metadatas: string[] = [];
     const metadataToRecipient: MetadataRecipientHashMap = {};
@@ -1062,7 +1063,7 @@ export class SolanaStreamClient {
     context: any;
     prepareTx?: VersionedTransaction;
   }> {
-    const { sender } = extParams;
+    const sender = normalizeInvoker(extParams.sender);
 
     const { instructionsBatch, metadatas, metadataToRecipient, prepareInstructions } =
       await this.buildCreateMultipleTransactionInstructions(data, extParams, applyCustomAfterInstructions);
@@ -1303,9 +1304,9 @@ export class SolanaStreamClient {
    */
   public async prepareWithdrawInstructions(
     { id, amount = WITHDRAW_AVAILABLE_AMOUNT }: IWithdrawData,
-    { invoker, checkTokenAccounts, computePrice, computeLimit }: IPrepareStreamExt,
+    { invoker: rawInvoker, checkTokenAccounts, computePrice, computeLimit }: IPrepareStreamExt,
   ): Promise<TransactionInstruction[]> {
-    assertHasPublicKey(invoker, "Invoker's PublicKey is not available, check passed wallet adapter!");
+    const invoker = normalizeInvoker(rawInvoker);
 
     const ixs: TransactionInstruction[] = prepareBaseInstructions(this.connection, {
       computePrice,
@@ -1414,9 +1415,9 @@ export class SolanaStreamClient {
    */
   public async prepareCancelAlignedUnlockInstructions(
     { id }: ICancelData,
-    { invoker, checkTokenAccounts, computePrice, computeLimit }: IPrepareStreamExt,
+    { invoker: rawInvoker, checkTokenAccounts, computePrice, computeLimit }: IPrepareStreamExt,
   ): Promise<TransactionInstruction[]> {
-    assertHasPublicKey(invoker, "Invoker's PublicKey is not available, check passed wallet adapter!");
+    const invoker = normalizeInvoker(rawInvoker);
 
     const streamPublicKey = new PublicKey(id);
     const escrowAcc = await this.connection.getAccountInfo(streamPublicKey);
@@ -1483,9 +1484,9 @@ export class SolanaStreamClient {
    */
   public async prepareCancelLinearStream(
     { id }: ICancelData,
-    { invoker, checkTokenAccounts, computePrice, computeLimit }: IPrepareStreamExt,
+    { invoker: rawInvoker, checkTokenAccounts, computePrice, computeLimit }: IPrepareStreamExt,
   ): Promise<TransactionInstruction[]> {
-    assertHasPublicKey(invoker, "Invoker's PublicKey is not available, check passed wallet adapter!");
+    const invoker = normalizeInvoker(rawInvoker);
 
     const streamPublicKey = new PublicKey(id);
     const escrowAcc = await this.connection.getAccountInfo(streamPublicKey);
@@ -1574,9 +1575,9 @@ export class SolanaStreamClient {
    */
   public async prepareClaimRoutedFeeInstructions(
     { id, destination }: IClaimRoutedFeeData,
-    { invoker, checkTokenAccounts, computePrice, computeLimit }: IPrepareStreamExt,
+    { invoker: rawInvoker, checkTokenAccounts, computePrice, computeLimit }: IPrepareStreamExt,
   ): Promise<TransactionInstruction[]> {
-    assertHasPublicKey(invoker, "Invoker's PublicKey is not available, check passed wallet adapter!");
+    const invoker = normalizeInvoker(rawInvoker);
 
     const ixs: TransactionInstruction[] = prepareBaseInstructions(this.connection, {
       computePrice,
@@ -1661,9 +1662,9 @@ export class SolanaStreamClient {
    */
   public async prepareTransferInstructions(
     { id, newRecipient }: ITransferData,
-    { invoker, computePrice, computeLimit = 100001 }: IPrepareStreamExt,
+    { invoker: rawInvoker, computePrice, computeLimit = 100001 }: IPrepareStreamExt,
   ): Promise<TransactionInstruction[]> {
-    assertHasPublicKey(invoker, "Invoker's PublicKey is not available, check passed wallet adapter!");
+    const invoker = normalizeInvoker(rawInvoker);
 
     const ixs: TransactionInstruction[] = prepareBaseInstructions(this.connection, {
       computePrice,
@@ -1729,11 +1730,9 @@ export class SolanaStreamClient {
    */
   public async prepareTopupInstructions(
     { id, amount }: ITopUpData,
-    { invoker, isNative, computePrice, computeLimit }: IPrepareTopUpstreamExt,
+    { invoker: rawInvoker, isNative, computePrice, computeLimit }: IPrepareTopUpstreamExt,
   ): Promise<TransactionInstruction[]> {
-    if (!invoker.publicKey) {
-      throw new Error("Invoker's PublicKey is not available, check passed wallet adapter!");
-    }
+    const invoker = normalizeInvoker(rawInvoker);
 
     const ixs: TransactionInstruction[] = prepareBaseInstructions(this.connection, {
       computePrice,
@@ -2068,9 +2067,9 @@ export class SolanaStreamClient {
    */
   public async prepareUpdateInstructions(
     data: IUpdateData,
-    { invoker, computePrice, computeLimit }: IPrepareStreamExt,
+    { invoker: rawInvoker, computePrice, computeLimit }: IPrepareStreamExt,
   ): Promise<TransactionInstruction[]> {
-    assertHasPublicKey(invoker, "Invoker's PublicKey is not available, check passed wallet adapter!");
+    const invoker = normalizeInvoker(rawInvoker);
 
     const streamPublicKey = new PublicKey(data.id);
     const escrow = await this.connection.getAccountInfo(streamPublicKey);
@@ -2354,7 +2353,7 @@ export class SolanaStreamClient {
   private async getCreateATAInstructions(
     owners: PublicKey[],
     mint: PublicKey,
-    invoker: { publicKey: PublicKey | null },
+    invoker: Invoker,
     checkTokenAccounts: boolean | undefined,
     programId?: PublicKey,
   ): Promise<TransactionInstruction[]> {

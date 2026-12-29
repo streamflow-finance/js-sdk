@@ -10,7 +10,7 @@ import type {
   ConnectionConfig,
 } from "@solana/web3.js";
 import { getNumberFromBN } from "@streamflow/common";
-import type { ITransactionExt, ICluster } from "@streamflow/common";
+import type { ICluster, IPrepareExt, ITransactionExt, Invoker } from "@streamflow/common";
 import type BN from "bn.js";
 import { type IdlAccounts, type IdlTypes, type Address } from "@coral-xyz/anchor";
 import type { default as PQueue } from "p-queue";
@@ -445,9 +445,7 @@ export interface ICreateStreamExt extends ICreateExt, ITransactionExtWithInstruc
 }
 
 export interface IPrepareCreateStreamExt extends Omit<ICreateStreamExt, "sender"> {
-  sender: {
-    publicKey: PublicKey | null;
-  };
+  sender: Invoker;
 }
 
 export interface IInteractStreamExt extends ITransactionExtWithInstructions {
@@ -455,16 +453,11 @@ export interface IInteractStreamExt extends ITransactionExtWithInstructions {
   checkTokenAccounts?: boolean;
 }
 
-export interface IPrepareStreamExt extends Omit<IInteractStreamExt, "invoker"> {
-  invoker: {
-    publicKey: PublicKey | null;
-  };
+export interface IPrepareStreamExt extends IPrepareExt {
+  checkTokenAccounts?: boolean;
 }
 
-export interface IPrepareTopUpstreamExt extends ITransactionExt {
-  invoker: {
-    publicKey: PublicKey | null;
-  };
+export interface IPrepareTopUpstreamExt extends IPrepareExt {
   isNative?: boolean;
 }
 

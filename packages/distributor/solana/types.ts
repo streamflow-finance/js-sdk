@@ -1,12 +1,12 @@
 import { type Buffer } from "buffer";
-import { type SignerWalletAdapter } from "@solana/wallet-adapter-base";
-import type { Keypair, PublicKey } from "@solana/web3.js";
+import type { PublicKey } from "@solana/web3.js";
 import type {
   IdlInstruction,
   IdlAccountsOfMethod,
   IdlArgsOfMethod,
+  IInteractExt as CommonIInteractExt,
+  IPrepareExt,
   ITransactionResult,
-  ITransactionExt,
   PartnerOracleTypes,
 } from "@streamflow/common";
 import type BN from "bn.js";
@@ -64,20 +64,16 @@ export type OracleType = IdlTypes<AlignedDistributorIDL>["oracleType"];
 
 export type OracleTypeName = "none" | "pyth" | "switchboard" | "test";
 
-export interface IInteractExt extends ITransactionExt {
-  invoker: SignerWalletAdapter | Keypair;
-}
+export type IInteractExt = CommonIInteractExt;
 
 export interface ICreateExt extends IInteractExt {
   isNative?: boolean;
 }
 
-export interface IPrepareInteractExt extends Omit<IInteractExt, "invoker"> {
-  invoker: { publicKey: PublicKey | null };
-}
+export type IPrepareInteractExt = IPrepareExt;
 
-export interface IPrepareCreateExt extends Omit<ICreateExt, "invoker"> {
-  invoker: { publicKey: PublicKey | null };
+export interface IPrepareCreateExt extends IPrepareExt {
+  isNative?: boolean;
 }
 
 export interface ICreateDistributorData {

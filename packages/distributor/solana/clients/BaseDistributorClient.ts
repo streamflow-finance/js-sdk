@@ -23,6 +23,7 @@ import {
   checkOrCreateAtaBatch,
   createAndEstimateTransaction,
   getMintAndProgram,
+  normalizeInvoker,
   pk,
   prepareBaseInstructions,
   prepareTransaction,
@@ -167,9 +168,7 @@ export default abstract class BaseDistributorClient {
     data: ICreateDistributorData | ICreateAlignedDistributorData,
     extParams: ITransactionExtResolved<IPrepareCreateExt>,
   ): Promise<{ distributorPublicKey: PublicKey; ixs: TransactionInstruction[] }> {
-    if (!extParams.invoker.publicKey) {
-      throw new Error("Invoker's PublicKey is not available, check passed wallet adapter!");
-    }
+    const invoker = normalizeInvoker(extParams.invoker);
     const { version, mint } = data;
 
     const ixs: TransactionInstruction[] = prepareBaseInstructions(this.connection, extParams);
@@ -178,19 +177,17 @@ export default abstract class BaseDistributorClient {
     const transferFeeConfig = getTransferFeeConfig(mintAccount);
     const distributorPublicKey = getDistributorPda(this.programId, mintPublicKey, version);
     const tokenVault = await ata(mintPublicKey, distributorPublicKey, tokenProgramId);
-    const senderTokens = await ata(mintPublicKey, extParams.invoker.publicKey, tokenProgramId);
+    const senderTokens = await ata(mintPublicKey, invoker.publicKey, tokenProgramId);
 
     const accounts: Required<NewDistributorAccounts> = {
       clawbackReceiver: senderTokens,
       mint: mintPublicKey,
-      admin: extParams.invoker.publicKey,
+      admin: invoker.publicKey,
       tokenProgram: tokenProgramId,
     };
 
     if (extParams.isNative) {
-      ixs.push(
-        ...(await prepareWrappedAccount(this.connection, extParams.invoker.publicKey, new BN(data.maxTotalClaim))),
-      );
+      ixs.push(...(await prepareWrappedAccount(this.connection, invoker.publicKey, new BN(data.maxTotalClaim))));
     }
 
     const newDistributorInstruction = await this.getNewDistributorInstruction(data, accounts);
@@ -209,7 +206,7 @@ export default abstract class BaseDistributorClient {
           senderTokens,
           mintPublicKey,
           tokenVault,
-          extParams.invoker.publicKey,
+          invoker.publicKey,
           transferAmount,
           mintAccount.decimals,
           feeCharged,
@@ -223,7 +220,7 @@ export default abstract class BaseDistributorClient {
           senderTokens,
           mintPublicKey,
           tokenVault,
-          extParams.invoker.publicKey,
+          invoker.publicKey,
           BigInt(data.maxTotalClaim.toString()),
           mintAccount.decimals,
           undefined,
@@ -331,9 +328,7 @@ export default abstract class BaseDistributorClient {
     extParams: ITransactionExtResolved<IPrepareInteractExt>,
     _serviceTransfer?: unknown,
   ): Promise<TransactionInstruction[]> {
-    if (!extParams.invoker.publicKey) {
-      throw new Error("Invoker's PublicKey is not available, check passed wallet adapter!");
-    }
+    const invoker = normalizeInvoker(extParams.invoker);
 
     const distributorPublicKey = new PublicKey(data.id);
     const distributor = await this.merkleDistributorProgram.account.merkleDistributor.fetch(distributorPublicKey);
@@ -347,19 +342,15 @@ export default abstract class BaseDistributorClient {
     ixs.push(
       ...(await checkOrCreateAtaBatch(
         this.connection,
-        [extParams.invoker.publicKey],
+        [invoker.publicKey],
         distributor.mint,
-        extParams.invoker,
+        invoker,
         tokenProgramId,
         extParams.feePayer,
       )),
     );
-    const invokerTokens = await ata(distributor.mint, extParams.invoker.publicKey, tokenProgramId);
-    const claimStatusPublicKey = getClaimantStatusPda(
-      this.programId,
-      distributorPublicKey,
-      extParams.invoker.publicKey,
-    );
+    const invokerTokens = await ata(distributor.mint, invoker.publicKey, tokenProgramId);
+    const claimStatusPublicKey = getClaimantStatusPda(this.programId, distributorPublicKey, invoker.publicKey);
     const claimStatus = await this.getClaim(claimStatusPublicKey);
     let attestation = data.attestation;
     if (!attestation && distributor.kycConfig.isSet) {
@@ -367,7 +358,7 @@ export default abstract class BaseDistributorClient {
         credential: distributor.kycConfig.credential,
         schema: distributor.kycConfig.schema,
         nonce: await getAttestationNonce({
-          claimant: extParams.invoker.publicKey,
+          claimant: invoker.publicKey,
           nonce: distributor.kycConfig.nonce.slice(0, distributor.kycConfig.nonceLen),
         }),
       });
@@ -380,7 +371,7 @@ export default abstract class BaseDistributorClient {
         .accounts({
           distributor: distributorPublicKey,
           to: invokerTokens,
-          claimant: extParams.invoker.publicKey,
+          claimant: invoker.publicKey,
           tokenProgram: tokenProgramId,
           program: this.programId,
         });
@@ -403,7 +394,7 @@ export default abstract class BaseDistributorClient {
       let claimLockedMethod = claimMethod().accounts({
         distributor: distributorPublicKey,
         to: invokerTokens,
-        claimant: extParams.invoker.publicKey,
+        claimant: invoker.publicKey,
         tokenProgram: tokenProgramId,
         program: this.programId,
       });
@@ -453,7 +444,7 @@ export default abstract class BaseDistributorClient {
         feeLamports = MINIMUM_FEE_FALLBACK;
       }
     }
-    ixs.push(this.prepareClaimFeeInstruction(extParams.feePayer ?? extParams.invoker.publicKey, feeLamports));
+    ixs.push(this.prepareClaimFeeInstruction(extParams.feePayer ?? invoker.publicKey, feeLamports));
 
     return ixs;
   }
@@ -486,9 +477,7 @@ export default abstract class BaseDistributorClient {
     data: ICloseClaimData,
     extParams: ITransactionExtResolved<IPrepareInteractExt>,
   ): Promise<TransactionInstruction[]> {
-    if (!extParams.invoker.publicKey) {
-      throw new Error("Invoker's PublicKey is not available, check passed wallet adapter!");
-    }
+    const invoker = normalizeInvoker(extParams.invoker);
 
     const distributorPublicKey = new PublicKey(data.id);
     const distributor = await this.merkleDistributorProgram.account.merkleDistributor.fetch(distributorPublicKey);
@@ -509,8 +498,8 @@ export default abstract class BaseDistributorClient {
           data.proof ?? null,
         )
         .accounts({
-          adminOrClaimant: extParams.invoker.publicKey,
-          payer: extParams.invoker.publicKey,
+          adminOrClaimant: invoker.publicKey,
+          payer: invoker.publicKey,
           distributor: distributorPublicKey,
           claimant: claimantPublicKey,
           program: this.programId,
@@ -549,9 +538,7 @@ export default abstract class BaseDistributorClient {
     data: IEnableKycData,
     extParams: ITransactionExtResolved<IPrepareInteractExt>,
   ): Promise<TransactionInstruction[]> {
-    if (!extParams.invoker.publicKey) {
-      throw new Error("Invoker's PublicKey is not available, check passed wallet adapter!");
-    }
+    const invoker = normalizeInvoker(extParams.invoker);
 
     const ixs: TransactionInstruction[] = prepareBaseInstructions(this.connection, extParams);
 
@@ -560,7 +547,7 @@ export default abstract class BaseDistributorClient {
         .enableKyc(getKycNonceBytes(data.nonce))
         .accounts({
           distributor: pk(data.id),
-          admin: extParams.invoker.publicKey,
+          admin: invoker.publicKey,
           credential: pk(data.credential),
           schema: pk(data.schema),
         })
@@ -598,9 +585,7 @@ export default abstract class BaseDistributorClient {
     data: IDisableKycData,
     extParams: ITransactionExtResolved<IPrepareInteractExt>,
   ): Promise<TransactionInstruction[]> {
-    if (!extParams.invoker.publicKey) {
-      throw new Error("Invoker's PublicKey is not available, check passed wallet adapter!");
-    }
+    const invoker = normalizeInvoker(extParams.invoker);
 
     const ixs: TransactionInstruction[] = prepareBaseInstructions(this.connection, extParams);
 
@@ -609,7 +594,7 @@ export default abstract class BaseDistributorClient {
         .disableKyc()
         .accounts({
           distributor: pk(data.id),
-          admin: extParams.invoker.publicKey,
+          admin: invoker.publicKey,
         })
         .instruction(),
     );
@@ -621,9 +606,7 @@ export default abstract class BaseDistributorClient {
     data: IClawbackData,
     extParams: ITransactionExtResolved<IPrepareInteractExt>,
   ): Promise<TransactionInstruction[]> {
-    if (!extParams.invoker.publicKey) {
-      throw new Error("Invoker's PublicKey is not available, check passed wallet adapter!");
-    }
+    const invoker = normalizeInvoker(extParams.invoker);
 
     const distributorPublicKey = new PublicKey(data.id);
     const distributor = await this.merkleDistributorProgram.account.merkleDistributor.fetch(distributorPublicKey);
@@ -637,9 +620,9 @@ export default abstract class BaseDistributorClient {
     ixs.push(
       ...(await checkOrCreateAtaBatch(
         this.connection,
-        [extParams.invoker.publicKey],
+        [invoker.publicKey],
         distributor.mint,
-        extParams.invoker,
+        invoker,
         tokenProgramId,
         extParams.feePayer,
       )),
@@ -649,7 +632,7 @@ export default abstract class BaseDistributorClient {
       distributor: distributorPublicKey,
       from: distributor.tokenVault,
       to: distributor.clawbackReceiver,
-      authority: extParams.invoker.publicKey,
+      authority: invoker.publicKey,
       mint: distributor.mint,
       tokenProgram: tokenProgramId,
     };
@@ -718,9 +701,7 @@ export default abstract class BaseDistributorClient {
     data: IRequestClawbackData,
     extParams: ITransactionExtResolved<IPrepareInteractExt>,
   ): Promise<TransactionInstruction[]> {
-    if (!extParams.invoker.publicKey) {
-      throw new Error("Invoker's PublicKey is not available, check passed wallet adapter!");
-    }
+    const invoker = normalizeInvoker(extParams.invoker);
 
     const ixs: TransactionInstruction[] = prepareBaseInstructions(this.connection, extParams);
 
@@ -729,7 +710,7 @@ export default abstract class BaseDistributorClient {
         .requestClawback()
         .accounts({
           distributor: new PublicKey(data.id),
-          authority: extParams.invoker.publicKey,
+          authority: invoker.publicKey,
         })
         .instruction(),
     );
@@ -771,9 +752,7 @@ export default abstract class BaseDistributorClient {
     data: IWithdrawClawbackRequestData,
     extParams: ITransactionExtResolved<IPrepareInteractExt>,
   ): Promise<TransactionInstruction[]> {
-    if (!extParams.invoker.publicKey) {
-      throw new Error("Invoker's PublicKey is not available, check passed wallet adapter!");
-    }
+    const invoker = normalizeInvoker(extParams.invoker);
 
     const ixs: TransactionInstruction[] = prepareBaseInstructions(this.connection, extParams);
 
@@ -782,7 +761,7 @@ export default abstract class BaseDistributorClient {
         .withdrawClawbackRequest()
         .accounts({
           distributor: new PublicKey(data.id),
-          authority: extParams.invoker.publicKey,
+          authority: invoker.publicKey,
         })
         .instruction(),
     );
