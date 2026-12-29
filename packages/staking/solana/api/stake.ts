@@ -15,10 +15,7 @@ export interface StakeRewardPool {
   rewardPoolType?: "fixed" | "dynamic";
 }
 
-/**
- * Inputs for staking into a pool and creating reward entries.
- * `rewardPools` items use `mint` and `nonce`; `claimRewards` expects `rewardMint` and `rewardPoolNonce`.
- */
+/** `rewardPools` items use `mint` and `nonce`; `claimRewards` expects `rewardMint` and `rewardPoolNonce`. */
 export interface IStakeParams {
   stakePool: string | PublicKey;
   stakePoolMint: string | PublicKey;

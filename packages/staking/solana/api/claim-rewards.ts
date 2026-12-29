@@ -16,7 +16,6 @@ export interface ClaimRewardsRewardPool {
   vote?: string | PublicKey;
 }
 
-/** Inputs for claiming rewards from fixed or dynamic reward pools. */
 export interface IClaimRewardsParams {
   stakePool: string | PublicKey;
   stakePoolMint: string | PublicKey;
