@@ -1,5 +1,5 @@
 import { type PublicKey, type TransactionInstruction } from "@solana/web3.js";
-import { normalizeInvoker, pk, type Invoker } from "@streamflow/common";
+import { pk, type Invoker } from "@streamflow/common";
 
 import type { SolanaStakingClient } from "../client.js";
 import type { CreateFundedStakePoolParams, Env, FundedRewards, InstructionGroupsResult } from "./types.js";
@@ -55,7 +55,7 @@ export async function createFundedStakePool(
   env: Env,
 ): Promise<InstructionGroupsResult> {
   const client = createClientFromEnv(env);
-  const extParams = { invoker: normalizeInvoker(invoker) };
+  const extParams = { invoker };
   const instructionGroups: TransactionInstruction[][] = [];
   let stakePool: PublicKey;
 

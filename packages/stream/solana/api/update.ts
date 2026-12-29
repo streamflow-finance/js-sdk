@@ -1,4 +1,4 @@
-import { normalizeInvoker, type Invoker } from "@streamflow/common";
+import { type Invoker } from "@streamflow/common";
 
 import type { IUpdateData } from "../types.js";
 import type { Env, InstructionResult } from "./types.js";
@@ -12,7 +12,7 @@ export async function update(params: IUpdateData, invoker: Invoker, env: Env): P
   const client = createClientFromEnv(env);
 
   const ixs = await client.prepareUpdateInstructions(params, {
-    invoker: normalizeInvoker(invoker),
+    invoker,
   });
 
   return { instructions: ixs };

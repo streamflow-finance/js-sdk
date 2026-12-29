@@ -1,5 +1,5 @@
 import { PublicKey } from "@solana/web3.js";
-import { normalizeInvoker, type Invoker } from "@streamflow/common";
+import { type Invoker } from "@streamflow/common";
 
 import type { ICreateMultipleAlignedStreamData, ICreateMultipleLinearStreamData } from "../types.js";
 import type { BatchInstructionResult, Env, NativeOptions } from "./types.js";
@@ -14,7 +14,7 @@ export async function createBatch(
   const client = createClientFromEnv(env);
 
   const result = await client.buildCreateMultipleTransactionInstructions(params, {
-    sender: normalizeInvoker(invoker),
+    sender: invoker,
     isNative: env.isNative ?? false,
   });
 

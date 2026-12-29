@@ -269,29 +269,6 @@ describe("create()", () => {
     expect(result.metadataPubKey!.equals(metadataKeypair.publicKey)).toBe(true);
   });
 
-  it("normalizes string publicKey via normalizeInvoker()", async () => {
-    const invokerKp = Keypair.generate();
-    mockBuildCreate.mockResolvedValue({
-      ixs: [],
-      metadataId: Keypair.generate().publicKey.toBase58(),
-      metadata: undefined,
-    });
-
-    const create = await importCreate();
-    await create(
-      makeStreamParams(),
-      { publicKey: invokerKp.publicKey.toBase58() } as unknown as { publicKey: PublicKey },
-      makeEnv(),
-    );
-
-    expect(mockBuildCreate).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        sender: { publicKey: invokerKp.publicKey },
-      }),
-    );
-  });
-
   it("defaults isNative to false when omitted from env", async () => {
     mockBuildCreate.mockResolvedValue({
       ixs: [],

@@ -39,8 +39,7 @@ async function findNextFreeNonce(
  */
 export async function stake(params: IStakeParams, invoker: Invoker, env: Env): Promise<InstructionResult> {
   const client = createClientFromEnv(env);
-  const normalizedInvoker = normalizeInvoker(invoker);
-  const authority = normalizedInvoker.publicKey;
+  const authority = normalizeInvoker(invoker).publicKey;
   const stakePool = pk(params.stakePool);
   const stakePoolMint = pk(params.stakePoolMint);
   const tokenProgramId = pk(params.tokenProgramId ?? TOKEN_PROGRAM_ID);
@@ -49,12 +48,12 @@ export async function stake(params: IStakeParams, invoker: Invoker, env: Env): P
 
   const tokenAccountInstructions = (
     await Promise.all([
-      checkOrCreateAtaBatch(client.connection, [authority], stakePoolMint, normalizedInvoker, tokenProgramId),
-      checkOrCreateAtaBatch(client.connection, [authority], stakeMint, normalizedInvoker, tokenProgramId),
+      checkOrCreateAtaBatch(client.connection, [authority], stakePoolMint, invoker, tokenProgramId),
+      checkOrCreateAtaBatch(client.connection, [authority], stakeMint, invoker, tokenProgramId),
     ])
   ).flat();
 
-  const extParams = { invoker: normalizedInvoker };
+  const extParams = { invoker };
 
   const { ixs } = await client.prepareStakeAndCreateEntriesInstructions(
     {

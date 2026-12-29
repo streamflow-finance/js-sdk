@@ -1,4 +1,4 @@
-import { normalizeInvoker, type Invoker } from "@streamflow/common";
+import { type Invoker } from "@streamflow/common";
 
 import type { ITopUpData } from "../types.js";
 import type { Env, InstructionResult, NativeOptions } from "./types.js";
@@ -13,7 +13,7 @@ export async function topup(
   const client = createClientFromEnv(env);
 
   const ixs = await client.prepareTopupInstructions(params, {
-    invoker: normalizeInvoker(invoker),
+    invoker,
     isNative: env.isNative ?? false,
   });
 

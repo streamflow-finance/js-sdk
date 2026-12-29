@@ -1,4 +1,4 @@
-import { normalizeInvoker, type Invoker } from "@streamflow/common";
+import { type Invoker } from "@streamflow/common";
 
 import type { Env, InstructionResult } from "./types.js";
 import { createClientFromEnv } from "./types.js";
@@ -18,10 +18,7 @@ export async function clawbackAirdrop(
 ): Promise<InstructionResult> {
   const client = createClientFromEnv(env);
 
-  const ixs = await client.prepareClawbackInstructions(
-    { id: params.distributorAddress },
-    { invoker: normalizeInvoker(invoker) },
-  );
+  const ixs = await client.prepareClawbackInstructions({ id: params.distributorAddress }, { invoker });
 
   return { instructions: ixs };
 }

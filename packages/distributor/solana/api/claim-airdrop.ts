@@ -93,11 +93,10 @@ async function buildClaimData(params: ClaimAirdropParams, invoker: Invoker, env:
  */
 export async function claimAirdrop(params: ClaimAirdropParams, invoker: Invoker, env: Env): Promise<InstructionResult> {
   const client = createClientFromEnv(env);
-  const normalizedInvoker = normalizeInvoker(invoker);
-  const data = await buildClaimData(params, normalizedInvoker, env);
+  const data = await buildClaimData(params, invoker, env);
 
   const ixs = await client.prepareClaimInstructions(data, {
-    invoker: normalizedInvoker,
+    invoker,
   });
 
   return { instructions: ixs };

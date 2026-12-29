@@ -28,8 +28,7 @@ export async function claimRewards(
   env: Env,
 ): Promise<InstructionResult> {
   const client = createClientFromEnv(env);
-  const normalizedInvoker = normalizeInvoker(invoker);
-  const authority = normalizedInvoker.publicKey;
+  const authority = normalizeInvoker(invoker).publicKey;
   const stakePool = pk(params.stakePool);
   const stakePoolMint = pk(params.stakePoolMint);
   const stakeEntry = deriveStakeEntryPDA(
@@ -38,7 +37,7 @@ export async function claimRewards(
     authority,
     params.depositNonce,
   );
-  const extParams = { invoker: normalizedInvoker };
+  const extParams = { invoker };
 
   const instructions = (
     await Promise.all(
@@ -46,13 +45,7 @@ export async function claimRewards(
         const rewardMint = pk(rewardPool.mint);
         const tokenProgramId = pk(rewardPool.tokenProgramId ?? params.tokenProgramId ?? TOKEN_PROGRAM_ID);
         const rewardPoolType = rewardPool.rewardPoolType ?? "fixed";
-        const ixs = await checkOrCreateAtaBatch(
-          client.connection,
-          [authority],
-          rewardMint,
-          normalizedInvoker,
-          tokenProgramId,
-        );
+        const ixs = await checkOrCreateAtaBatch(client.connection, [authority], rewardMint, invoker, tokenProgramId);
 
         switch (rewardPoolType) {
           case "fixed": {

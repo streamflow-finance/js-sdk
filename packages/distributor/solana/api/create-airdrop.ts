@@ -1,5 +1,5 @@
 import { type PublicKey } from "@solana/web3.js";
-import { normalizeInvoker, type Invoker } from "@streamflow/common";
+import { type Invoker } from "@streamflow/common";
 
 import type { ICreateDistributorData } from "../types.js";
 import type { ICreateAirdropTreeResult } from "./create-airdrop-tree.js";
@@ -88,7 +88,7 @@ export async function createAirdrop(
   const client = createClientFromEnv(env);
 
   const { distributorPublicKey, ixs } = await client.prepareCreateInstructions(buildCreateDistributorData(params), {
-    invoker: normalizeInvoker(invoker),
+    invoker,
   });
 
   return { instructions: ixs, distributorPublicKey };

@@ -1,5 +1,5 @@
 import { PublicKey } from "@solana/web3.js";
-import { normalizeInvoker, type Invoker } from "@streamflow/common";
+import { type Invoker } from "@streamflow/common";
 import BN from "bn.js";
 
 import type { ICreateLinearStreamData } from "../types.js";
@@ -146,15 +146,13 @@ export async function createVesting(
     ...(params.tokenProgramId !== undefined && { tokenProgramId: params.tokenProgramId }),
   };
 
-  const normalizedInvoker = normalizeInvoker(invoker);
-
   const [mainResult, allocResult] = await Promise.all([
     client.buildCreateTransactionInstructions(mainData, {
-      sender: normalizedInvoker,
+      sender: invoker,
       isNative: env.isNative ?? false,
     }),
     client.buildCreateTransactionInstructions(allocData, {
-      sender: normalizedInvoker,
+      sender: invoker,
       isNative: env.isNative ?? false,
     }),
   ]);

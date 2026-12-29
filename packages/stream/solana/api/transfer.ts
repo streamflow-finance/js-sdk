@@ -1,4 +1,4 @@
-import { normalizeInvoker, type Invoker } from "@streamflow/common";
+import { type Invoker } from "@streamflow/common";
 
 import type { ITransferData } from "../types.js";
 import type { Env, InstructionResult } from "./types.js";
@@ -14,7 +14,7 @@ export async function transfer(params: ITransferData, invoker: Invoker, env: Env
   const client = createClientFromEnv(env);
 
   const ixs = await client.prepareTransferInstructions(params, {
-    invoker: normalizeInvoker(invoker),
+    invoker,
   });
 
   return { instructions: ixs };

@@ -1,4 +1,4 @@
-import { normalizeInvoker, type Invoker } from "@streamflow/common";
+import { type Invoker } from "@streamflow/common";
 
 import type { IWithdrawData } from "../types.js";
 import type { Env, InstructionResult } from "./types.js";
@@ -9,7 +9,7 @@ export async function withdraw(params: IWithdrawData, invoker: Invoker, env: Env
   const client = createClientFromEnv(env);
 
   const ixs = await client.prepareWithdrawInstructions(params, {
-    invoker: normalizeInvoker(invoker),
+    invoker,
   });
 
   return { instructions: ixs };

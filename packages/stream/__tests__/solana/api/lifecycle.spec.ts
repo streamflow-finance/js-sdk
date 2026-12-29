@@ -54,23 +54,6 @@ describe("withdraw()", () => {
     expect(result.instructions).toEqual([mockIx]);
     expect(result.signers).toBeUndefined();
   });
-
-  it("normalizes string publicKey", async () => {
-    const invokerKeypair = Keypair.generate();
-    const mockPrepare = makeMockMethod().mockResolvedValue([]);
-
-    const withdraw = await importWithdraw();
-    await withdraw(
-      { id: "stream123" } as any,
-      { publicKey: invokerKeypair.publicKey.toBase58() } as unknown as { publicKey: PublicKey },
-      makeEnv({ prepareWithdrawInstructions: mockPrepare }),
-    );
-
-    expect(mockPrepare).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ invoker: { publicKey: invokerKeypair.publicKey } }),
-    );
-  });
 });
 
 describe("cancel()", () => {

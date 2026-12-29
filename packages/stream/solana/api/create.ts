@@ -1,5 +1,5 @@
 import { PublicKey } from "@solana/web3.js";
-import { normalizeInvoker, type Invoker } from "@streamflow/common";
+import { type Invoker } from "@streamflow/common";
 
 import type { ICreateStreamData } from "../types.js";
 import type { CreateInstructionResult, Env, NativeOptions } from "./types.js";
@@ -14,7 +14,7 @@ export async function create(
   const client = createClientFromEnv(env);
 
   const { ixs, metadataId, metadata } = await client.buildCreateTransactionInstructions(params, {
-    sender: normalizeInvoker(invoker),
+    sender: invoker,
     isNative: env.isNative ?? false,
   });
 

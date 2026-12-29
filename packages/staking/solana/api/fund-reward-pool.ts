@@ -1,4 +1,4 @@
-import { normalizeInvoker, pk, type Invoker } from "@streamflow/common";
+import { pk, type Invoker } from "@streamflow/common";
 
 import type { Env, FundRewardPoolParams, InstructionGroupsResult } from "./types.js";
 import { createClientFromEnv } from "./types.js";
@@ -20,7 +20,7 @@ export async function fundRewardPool(
       rewardPoolType: params.rewardPoolType ?? "fixed",
       tokenProgramId: params.tokenProgramId,
     },
-    { invoker: normalizeInvoker(invoker) },
+    { invoker },
   );
 
   return { instructionGroups: [ixs], stakePool: pk(params.stakePool) };
