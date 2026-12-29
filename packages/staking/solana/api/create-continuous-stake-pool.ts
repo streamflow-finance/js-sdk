@@ -1,6 +1,6 @@
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { type PublicKey, type TransactionInstruction } from "@solana/web3.js";
-import { invariant, normalizeInvoker, pk } from "@streamflow/common";
+import { normalizeInvoker, pk } from "@streamflow/common";
 
 import type { ContinuousStakePoolResult, CreateContinuousStakePoolParams, Env, Invoker } from "./types.js";
 import { createClientFromEnv, findFreeStakePoolNonce, isStakePoolRef } from "./types.js";
@@ -22,7 +22,6 @@ export async function createContinuousStakePool(
 ): Promise<ContinuousStakePoolResult> {
   const client = createClientFromEnv(env);
   const normalizedInvoker = normalizeInvoker(invoker);
-  invariant(normalizedInvoker.publicKey, "Invoker publicKey is not set");
 
   const extParams = { invoker: normalizedInvoker };
 

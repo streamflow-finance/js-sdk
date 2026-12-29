@@ -1,6 +1,6 @@
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { type PublicKey } from "@solana/web3.js";
-import { checkOrCreateAtaBatch, invariant, normalizeInvoker, pk } from "@streamflow/common";
+import { checkOrCreateAtaBatch, normalizeInvoker, pk } from "@streamflow/common";
 import type BN from "bn.js";
 
 import { type SolanaStakingClient } from "../client.js";
@@ -41,7 +41,6 @@ export async function stake(params: IStakeParams, invoker: Invoker, env: Env): P
   const client = createClientFromEnv(env);
   const normalizedInvoker = normalizeInvoker(invoker);
   const authority = normalizedInvoker.publicKey;
-  invariant(authority, "Invoker publicKey is not available");
   const stakePool = pk(params.stakePool);
   const stakePoolMint = pk(params.stakePoolMint);
   const tokenProgramId = pk(params.tokenProgramId ?? TOKEN_PROGRAM_ID);

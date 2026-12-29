@@ -1178,7 +1178,7 @@ describe("SolanaStreamClient Transaction Builders", async () => {
 
       // Act & Assert
       await expect(instance.create(mockData, mockExtParams)).rejects.toThrow(
-        "Sender's PublicKey is not available, check passed wallet adapter!",
+        "Invoker's PublicKey is not available, check passed wallet adapter!",
       );
     });
   });

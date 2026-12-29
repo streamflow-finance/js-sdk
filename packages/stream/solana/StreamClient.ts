@@ -27,7 +27,6 @@ import {
   VersionedTransaction,
 } from "@solana/web3.js";
 import {
-  assertHasPublicKey,
   ata,
   buildSendThrottler,
   checkOrCreateAtaBatch,
@@ -428,8 +427,6 @@ export class SolanaStreamClient {
    */
   public async create(data: ICreateStreamData, extParams: ICreateStreamExt): Promise<ICreateResult> {
     const { sender } = extParams;
-
-    assertHasPublicKey(sender, "Sender's PublicKey is not available, check passed wallet adapter!");
 
     const { ixs, metadataId, metadata } = await this.buildCreateTransactionInstructions(data, {
       ...extParams,
@@ -1272,8 +1269,6 @@ export class SolanaStreamClient {
     extParams: IInteractStreamExt,
   ): Promise<ITransactionResult> {
     const { invoker, customInstructions } = extParams;
-
-    assertHasPublicKey(invoker, "Invoker's PublicKey is not available, check passed wallet adapter!");
 
     const ixs: TransactionInstruction[] = await this.prepareWithdrawInstructions({ id, amount }, extParams);
 

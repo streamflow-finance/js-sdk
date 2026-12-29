@@ -3,7 +3,6 @@ export { buildAirdropSchedule, buildCreateDistributorData, createAirdrop } from 
 export { claimAirdrop } from "./claim-airdrop.js";
 export { clawbackAirdrop } from "./clawback-airdrop.js";
 export { createClientFromEnv } from "./types.js";
-export { normalizeInvoker } from "@streamflow/common";
 export type { AirdropApiEnv, Env, InstructionResult, Invoker } from "./types.js";
 export type {
   IAirdropTreeRecipient,

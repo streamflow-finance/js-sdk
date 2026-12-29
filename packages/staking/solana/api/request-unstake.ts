@@ -1,5 +1,5 @@
 import { type PublicKey } from "@solana/web3.js";
-import { invariant, normalizeInvoker, pk } from "@streamflow/common";
+import { normalizeInvoker, pk } from "@streamflow/common";
 
 import { createClientFromEnv, type Env, type InstructionResult, type Invoker } from "./types.js";
 
@@ -16,7 +16,6 @@ export async function requestUnstake(
 ): Promise<InstructionResult> {
   const client = createClientFromEnv(env);
   const authority = normalizeInvoker(invoker).publicKey;
-  invariant(authority, "Invoker publicKey is not available");
 
   const instruction = await client.programs.stakePoolProgram.methods
     .requestUnstake()

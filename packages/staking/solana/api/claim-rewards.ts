@@ -1,6 +1,6 @@
 import { getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { type PublicKey } from "@solana/web3.js";
-import { checkOrCreateAtaBatch, invariant, normalizeInvoker, pk } from "@streamflow/common";
+import { checkOrCreateAtaBatch, normalizeInvoker, pk } from "@streamflow/common";
 
 import { deriveRewardPoolPDA, deriveStakeEntryPDA } from "../lib/derive-accounts.js";
 import {
@@ -36,7 +36,6 @@ export async function claimRewards(
   const client = createClientFromEnv(env);
   const normalizedInvoker = normalizeInvoker(invoker);
   const authority = normalizedInvoker.publicKey;
-  invariant(authority, "Invoker publicKey is not available");
   const stakePool = pk(params.stakePool);
   const stakePoolMint = pk(params.stakePoolMint);
   const stakeEntry = deriveStakeEntryPDA(
