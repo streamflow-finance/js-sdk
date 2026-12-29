@@ -51,6 +51,23 @@ Install the sdk with npm
   pnpm add @streamflow/staking
 ```
 
+## Composable API
+
+The helpers live in `@streamflow/staking/solana/api`. Every export carries JSDoc that TypeDoc renders,
+and the flows below name the functions in order.
+
+### Flows
+
+Each flow builds instructions only. Send each instruction group as its own transaction, in the order listed.
+
+Fund-once:
+
+1. `createFundedStakePool(params, invoker, env)` creates the stake pool, the fixed reward pool, and the
+   fund group. Pass an existing stake pool address instead of its creation params to add the reward pool
+   to a pool that already exists.
+2. `fundRewardPool(params, invoker, env)` tops up an existing fixed or dynamic pool.
+3. `clawbackRewards(params, invoker, env)` for an expired fixed pool.
+
 ## Usage/Examples
 
 #### Create a client

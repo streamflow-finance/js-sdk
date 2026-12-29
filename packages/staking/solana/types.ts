@@ -77,7 +77,8 @@ export type UnstakeAndClaimArgs = UnstakeAndCloseArgs;
 
 export type CloseStakeEntryArgs = Omit<StakeBaseArgs, "stakePoolMint" | "tokenProgramId">;
 
-export interface FundPoolArgs extends BaseStakePoolArgs, TokenProgram, RewardPoolProgram {
+/** `stakePoolMint` is not part of the args: `fund_pool` never reads it. */
+export interface FundPoolArgs extends Omit<BaseStakePoolArgs, "stakePoolMint">, TokenProgram, RewardPoolProgram {
   amount: BN;
   nonce: number;
   rewardMint: Address;
@@ -95,8 +96,8 @@ export interface CreateRewardEntryArgs extends BaseStakePoolArgs, TokenProgram, 
   rewardMint: Address;
 }
 
-export interface CreateRewardPoolArgs extends BaseStakePoolArgs, TokenProgram {
-  stakePoolNonce: number;
+/** `stakePoolMint` is not part of the args: creating a reward pool never reads it. */
+export interface CreateRewardPoolArgs extends Omit<BaseStakePoolArgs, "stakePoolMint">, TokenProgram {
   rewardMint: Address;
   nonce: number;
   rewardAmount: BN;

@@ -1,12 +1,26 @@
 import { type PublicKey, type TransactionInstruction } from "@solana/web3.js";
-import { invariant, pk } from "@streamflow/common";
+import { pk } from "@streamflow/common";
 
 import type { SolanaStakingClient } from "../client.js";
-import type { CreateFundedStakePoolParams, Env, InstructionGroupsResult, Invoker } from "./types.js";
+import type {
+  CreateFundedStakePoolParams,
+  Env,
+  FundedRewards,
+  InstructionGroupsResult,
+  Invoker,
+  NewStakePool,
+  StakePoolRef,
+} from "./types.js";
 import { createClientFromEnv } from "./types.js";
 
 /** The fixed reward pool is always created at index 0 for a fund-once stake pool. */
 const REWARD_POOL_NONCE = 0;
+
+function isStakePoolRef(
+  params: CreateFundedStakePoolParams,
+): params is StakePoolRef & Partial<Record<keyof NewStakePool, never>> & FundedRewards {
+  return "stakePool" in params;
+}
 
 async function findFreeStakePoolNonce(client: SolanaStakingClient, mint: PublicKey): Promise<number> {
   const stakePools = await client.searchStakePools({ mint });
@@ -21,9 +35,51 @@ async function findFreeStakePoolNonce(client: SolanaStakingClient, mint: PublicK
 }
 
 /**
+ * Builds the fixed reward pool creation group and the fund group for a newly created or existing
+ * stake pool.
+ */
+async function prepareFundedRewardPool(
+  client: SolanaStakingClient,
+  params: FundedRewards & Partial<Pick<NewStakePool, "tokenProgramId">>,
+  stakePool: PublicKey,
+  extParams: { invoker: Invoker },
+): Promise<{ instructionGroups: TransactionInstruction[][]; rewardPool: PublicKey }> {
+  const rewardMint = pk(params.rewardMint);
+
+  const { ixs: createIxs, publicKey: rewardPool } = await client.prepareCreateRewardPoolInstructions(
+    {
+      stakePool,
+      rewardMint,
+      nonce: REWARD_POOL_NONCE,
+      rewardAmount: params.rewardAmount,
+      rewardPeriod: params.rewardPeriod,
+      permissionless: params.rewardPoolPermissionless ?? false,
+      lastClaimPeriodOpt: params.lastClaimPeriod ?? null,
+      tokenProgramId: params.tokenProgramId,
+    },
+    extParams,
+  );
+
+  const { ixs: fundIxs } = await client.prepareFundPoolInstructions(
+    {
+      stakePool,
+      rewardMint,
+      nonce: REWARD_POOL_NONCE,
+      amount: params.amount,
+      feeValue: params.feeValue ?? null,
+      rewardPoolType: "fixed",
+      tokenProgramId: params.tokenProgramId,
+    },
+    extParams,
+  );
+
+  return { instructionGroups: [createIxs, fundIxs], rewardPool };
+}
+
+/**
  * Builds the instruction groups for creating a fund-once stake pool with one fixed reward pool and
- * funding that reward pool. Each group comes from one client `prepare*` call and must be sent as a
- * separate transaction: stake pool, fixed reward pool, fund.
+ * funding that reward pool, or for adding that reward pool to an existing stake pool. Each group
+ * comes from one client `prepare*` call and must be sent as a separate transaction.
  */
 export async function createFundedStakePool(
   params: CreateFundedStakePoolParams,
@@ -32,22 +88,18 @@ export async function createFundedStakePool(
 ): Promise<InstructionGroupsResult> {
   const client = createClientFromEnv(env);
   const extParams = { invoker };
-
-  const stakePoolMint = pk(params.mint);
-  const rewardMint = pk(params.rewardMint);
-  const stakePoolNonce = params.nonce ?? (await findFreeStakePoolNonce(client, stakePoolMint));
-
   const instructionGroups: TransactionInstruction[][] = [];
-
   let stakePool: PublicKey;
-  if (params.stakePoolExists) {
-    invariant(params.stakePool, "stakePool is required when stakePoolExists is true");
+
+  if (isStakePoolRef(params)) {
     stakePool = pk(params.stakePool);
   } else {
+    const mint = pk(params.mint);
+    const nonce = params.nonce ?? (await findFreeStakePoolNonce(client, mint));
     const { ixs, publicKey } = await client.prepareCreateStakePoolInstructions(
       {
-        mint: stakePoolMint,
-        nonce: stakePoolNonce,
+        mint,
+        nonce,
         maxWeight: params.maxWeight,
         minDuration: params.minDuration,
         maxDuration: params.maxDuration,
@@ -66,41 +118,13 @@ export async function createFundedStakePool(
     stakePool = publicKey;
   }
 
-  let rewardPool: PublicKey | undefined;
-  if (!params.rewardPoolExists) {
-    const { ixs, publicKey } = await client.prepareCreateRewardPoolInstructions(
-      {
-        stakePool,
-        stakePoolMint,
-        stakePoolNonce,
-        rewardMint,
-        nonce: REWARD_POOL_NONCE,
-        rewardAmount: params.rewardAmount,
-        rewardPeriod: params.rewardPeriod,
-        permissionless: params.rewardPoolPermissionless ?? true,
-        lastClaimPeriodOpt: params.lastClaimPeriodOpt ?? null,
-        tokenProgramId: params.tokenProgramId,
-      },
-      extParams,
-    );
-    instructionGroups.push(ixs);
-    rewardPool = publicKey;
-  }
-
-  const { ixs: fundIxs } = await client.prepareFundPoolInstructions(
-    {
-      stakePool,
-      stakePoolMint,
-      rewardMint,
-      nonce: REWARD_POOL_NONCE,
-      amount: params.amount,
-      feeValue: params.feeValue ?? null,
-      rewardPoolType: "fixed",
-      tokenProgramId: params.tokenProgramId,
-    },
+  const { instructionGroups: rewardGroups, rewardPool } = await prepareFundedRewardPool(
+    client,
+    params,
+    stakePool,
     extParams,
   );
-  instructionGroups.push(fundIxs);
+  instructionGroups.push(...rewardGroups);
 
   return { instructionGroups, stakePool, rewardPool };
 }

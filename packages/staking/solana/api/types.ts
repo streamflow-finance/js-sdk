@@ -28,38 +28,42 @@ export type Env = EnvWithClient | EnvWithConnection | EnvWithRpcUrl;
 export type Invoker = SignerWalletAdapter | Keypair;
 
 export interface InstructionGroupsResult {
-  /** Instruction groups the caller must send, in order. Groups for accounts the caller reported as existing are omitted. */
+  /** Instruction groups the caller must send, in order. */
   instructionGroups: TransactionInstruction[][];
   /** Stake pool the instructions target. */
   stakePool: PublicKey;
-  /** Fixed reward pool the instructions target, when it was derived while preparing them. */
+  /** Reward pool the instructions target, when it was derived while preparing them. */
   rewardPool?: PublicKey;
 }
 
-export interface CreateFundedStakePoolParams extends Omit<CreateStakePoolArgs, "nonce"> {
-  /** Stake pool nonce. When omitted, a free nonce for the mint is looked up through `searchStakePools`. */
-  nonce?: number;
-  /** Existing stake pool address. Required when `stakePoolExists` is true. */
-  stakePool?: string | PublicKey;
-  /** Set to true when the stake pool account already exists on-chain, so only the reward pool and fund groups are built. */
-  stakePoolExists?: boolean;
-  /** Set to true when the fixed reward pool account already exists on-chain, so only the fund group is built. */
-  rewardPoolExists?: boolean;
+/** Params of a stake pool to create as part of the call. */
+export type NewStakePool = Omit<CreateStakePoolArgs, "nonce"> & { nonce?: number };
+/** An existing stake pool: its address. Token program defaults to SPL Token when the pool exists. */
+export type StakePoolRef = { stakePool: string | PublicKey };
+/** Exactly one of the two: address or creation params, never both. */
+export type StakePoolInput =
+  | (StakePoolRef & Partial<Record<keyof NewStakePool, never>>)
+  | (NewStakePool & { stakePool?: never });
+
+export interface FundedRewards {
   rewardMint: string | PublicKey;
-  /** Reward amount per reward period, passed through as-is. */
+  /** Rate: raw reward tokens per unit of effective stake per `rewardPeriod`. */
   rewardAmount: BN;
   rewardPeriod: BN;
-  /** Reward pool `permissionless` flag. Defaults to true. */
+  /** Reward pool `permissionless` flag. Defaults to false. */
   rewardPoolPermissionless?: boolean;
   /** Reward pool `lastClaimPeriodOpt`. Defaults to null. */
-  lastClaimPeriodOpt?: BN | null;
-  /** Amount deposited into the reward pool right after creation (`FundPoolArgs.amount`). */
+  lastClaimPeriod?: BN | null;
+  /** Initial `fund_pool` deposit. */
   amount: BN;
-  /** `FundPoolArgs.feeValue`, defaults to null. */
   feeValue?: string | PublicKey | null;
 }
 
+export type CreateFundedStakePoolParams = StakePoolInput & FundedRewards;
+
 export type FundRewardPoolParams = Omit<FundPoolArgs, "feeValue" | "rewardPoolType"> & {
+  /** Reward pool program variant. Defaults to `"fixed"`. */
+  rewardPoolType?: "fixed" | "dynamic";
   /** `FundPoolArgs.feeValue`, defaults to null. */
   feeValue?: string | PublicKey | null;
 };

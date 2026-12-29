@@ -6,7 +6,11 @@ export type {
   ClawbackRewardsParams,
   CreateFundedStakePoolParams,
   Env,
+  FundedRewards,
   FundRewardPoolParams,
   InstructionGroupsResult,
   Invoker,
+  NewStakePool,
+  StakePoolInput,
+  StakePoolRef,
 } from "./types.js";

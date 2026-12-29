@@ -30,7 +30,6 @@ describe("fundRewardPool()", () => {
     const result = await fundRewardPool(
       {
         stakePool: STAKE_POOL.toBase58(),
-        stakePoolMint: MINT.toBase58(),
         rewardMint: REWARD_MINT.toBase58(),
         nonce: REWARD_POOL_NONCE,
         amount: new BN(500_000_000),
@@ -57,6 +56,44 @@ describe("fundRewardPool()", () => {
       ),
     ).toBe(true);
     expect(fundPoolIx.accounts.tokenProgram!.equals(TOKEN_PROGRAM_ID)).toBe(true);
+    expect(result.stakePool.equals(STAKE_POOL)).toBe(true);
+  });
+
+  it("decodes the dynamic fundPool instruction for the dynamic reward pool program", async () => {
+    const client = makeClient();
+    const rewardPoolDynamicProgram = client.programs.rewardPoolDynamicProgram;
+    const rewardPoolPda = pdaFromIdl(rewardPoolDynamicProgram, "rewardPool", {
+      stakePool: STAKE_POOL,
+      mint: REWARD_MINT,
+      nonce: REWARD_POOL_NONCE,
+    });
+
+    const result = await fundRewardPool(
+      {
+        stakePool: STAKE_POOL.toBase58(),
+        rewardMint: REWARD_MINT.toBase58(),
+        nonce: REWARD_POOL_NONCE,
+        amount: new BN(500_000_000),
+        tokenProgramId: TOKEN_PROGRAM_ID,
+        rewardPoolType: "dynamic",
+      },
+      INVOKER,
+      { client },
+    );
+
+    const group = result.instructionGroups[0]!;
+    expect(group.map((ix) => ix.programId.toBase58())).toEqual([
+      ASSOCIATED_TOKEN_PROGRAM_ID.toBase58(),
+      rewardPoolDynamicProgram.programId.toBase58(),
+    ]);
+    expect(rewardPoolDynamicProgram.programId.toBase58()).not.toBe(
+      client.programs.rewardPoolProgram.programId.toBase58(),
+    );
+    const fundPoolIx = decodeInstruction(client, "rewardPoolDynamicProgram", group[1]!);
+    expect(fundPoolIx.name).toBe("fundPool");
+    expect((fundPoolIx.args.amount as BN).eq(new BN(500_000_000))).toBe(true);
+    expect(fundPoolIx.accounts.rewardPool!.equals(rewardPoolPda)).toBe(true);
+    expect(fundPoolIx.accounts.mint!.equals(REWARD_MINT)).toBe(true);
     expect(result.stakePool.equals(STAKE_POOL)).toBe(true);
   });
 });
