@@ -5,6 +5,7 @@ import type { ICreateLinearStreamData } from "../types.js";
 import type { CreateInstructionResult, Env, Invoker, NativeOptions } from "./types.js";
 import { create } from "./create.js";
 
+/** Inputs for createLock: one recipient, amount, and unlock time. */
 export interface ICreateLockParams {
   recipient: string;
   tokenId: string;
@@ -16,6 +17,7 @@ export interface ICreateLockParams {
   tokenProgramId?: string | PublicKey;
 }
 
+/** Turns lock inputs into linear stream data with a cliff at unlockDate and a period of 1. */
 export function buildLockParams(params: ICreateLockParams): ICreateLinearStreamData {
   if (params.amount.ltn(1)) {
     throw new Error("Lock amount must be greater than or equal to 1");
@@ -43,6 +45,7 @@ export function buildLockParams(params: ICreateLockParams): ICreateLinearStreamD
   };
 }
 
+/** Creates a token lock: the full amount unlocks at unlockDate. */
 export async function createLock(
   params: ICreateLockParams,
   invoker: Invoker,

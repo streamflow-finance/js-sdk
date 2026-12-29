@@ -13,6 +13,7 @@ You can also `getOne` stream and `get` multiple streams.
   - [Chain-specific clients](#chain-specific-clients)
   - [Generic Stream Client](#generic-stream-client)
 - [Chain-specific Parameters](#chain-specific-parameters)
+- [Composable API](#composable-api)
 - [Create a Vesting Stream](#create-a-vesting-stream)
   - [Streamflow App Vesting criteria](#streamflow-app-vesting-criteria)
   - [Example for creating a Vesting Stream](#example-for-creating-a-vesting-stream)
@@ -102,7 +103,16 @@ const solanaInteractParams = {
 
 > NOTE: All timestamp parameters are in seconds.
 
-Each function returns instructions and does not send. See [Stream creation](../../skills/stream-creation/SKILL.md) for the lock and vesting builders.
+## Composable API
+
+The composable wrappers live in `@streamflow/stream/solana/api`, every export carries JSDoc that TypeDoc renders, and
+the sections below show the order of calls for each goal. See [Stream creation](../../skills/stream-creation/SKILL.md)
+for the lock and vesting builders.
+
+### Price-based streams
+
+`createPriceLock` builds a price-based lock and `createPriceVesting` builds a price-based vesting stream through the
+aligned unlocks program. Their parameter types and known on-chain restrictions are in the JSDoc of each function.
 
 ## Create a Vesting Stream
 

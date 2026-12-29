@@ -6,6 +6,7 @@ import { computeAmountPerPeriod, resolveDuration } from "./create-vesting.js";
 import type { BatchInstructionResult, Env, Invoker, NativeOptions } from "./types.js";
 import { createBatch } from "./create-batch.js";
 
+/** One recipient in a vesting batch. */
 export interface IVestingBatchRecipient {
   recipient: string;
   amount: BN;
@@ -14,6 +15,7 @@ export interface IVestingBatchRecipient {
   amountPerPeriod?: BN;
 }
 
+/** Inputs for createVestingBatch: recipients sharing one token and schedule. */
 export interface ICreateVestingBatchParams {
   recipients: IVestingBatchRecipient[];
   tokenId: string;
@@ -30,6 +32,7 @@ export interface ICreateVestingBatchParams {
   tokenProgramId?: string | PublicKey;
 }
 
+/** Turns vesting batch inputs into linear stream data for every recipient. */
 export function buildVestingBatchParams(params: ICreateVestingBatchParams): ICreateMultipleLinearStreamData {
   const duration = resolveDuration(params);
 
@@ -60,6 +63,7 @@ export function buildVestingBatchParams(params: ICreateVestingBatchParams): ICre
   };
 }
 
+/** Creates a vesting stream for each recipient and returns the shared setup and batches. */
 export async function createVestingBatch(
   params: ICreateVestingBatchParams,
   invoker: Invoker,

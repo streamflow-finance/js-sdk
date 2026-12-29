@@ -4,6 +4,7 @@ import type { ICreateStreamData } from "../types.js";
 import type { CreateInstructionResult, Env, Invoker, NativeOptions } from "./types.js";
 import { createClientFromEnv, normalizeInvoker } from "./types.js";
 
+/** Builds create instructions, including ATA setup, for one stream. Data with the price fields goes to the aligned program. */
 export async function create(
   params: ICreateStreamData,
   invoker: Invoker,

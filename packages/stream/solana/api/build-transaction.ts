@@ -4,6 +4,7 @@ import { prepareBaseInstructions, prepareTransaction } from "@streamflow/common"
 import type { BuildTransactionOptions, BuiltTransaction, Env } from "./types.js";
 import { resolveConnection } from "./types.js";
 
+/** Prepends compute budget instructions and builds an unsigned transaction. */
 export async function buildTransaction(
   instructions: TransactionInstruction[],
   options: BuildTransactionOptions,
