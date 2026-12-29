@@ -168,6 +168,9 @@ export function createVersionedTransaction(
   return tx;
 }
 
+/**
+ * Throws when `publicKey` is missing or not a valid public key.
+ */
 export function normalizeInvoker(invoker: Invoker): { publicKey: PublicKey } {
   const { publicKey } = invoker;
   invariant(publicKey, "Invoker's PublicKey is not available, check passed wallet adapter!");
