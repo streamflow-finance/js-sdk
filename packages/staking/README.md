@@ -68,6 +68,14 @@ Fund-once:
 2. `fundRewardPool(params, invoker, env)` tops up an existing fixed or dynamic pool.
 3. `clawbackRewards(params, invoker, env)` for an expired fixed pool.
 
+Continuous:
+
+1. `createContinuousStakePool(params, invoker, env)` creates the stake pool (or takes an existing one
+   by address), the dynamic reward pool, and its fund delegate. Dynamic pools credit all funding
+   received before any stake exists to the first depositor (`reward_pool.rs:165` in the program);
+   stake before `fundDelegate.startTs` if the creator should hold the first periods' funding.
+2. `fundRewardPool(params, invoker, env)` with `rewardPoolType: "dynamic"` for manual top-ups.
+
 ## Usage/Examples
 
 #### Create a client

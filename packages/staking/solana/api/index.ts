@@ -14,3 +14,10 @@ export type {
   StakePoolInput,
   StakePoolRef,
 } from "./types.js";
+export { createContinuousStakePool } from "./create-continuous-stake-pool.js";
+export type {
+  ContinuousRewards,
+  ContinuousStakePoolResult,
+  CreateContinuousStakePoolParams,
+  FundDelegateSchedule,
+} from "./types.js";

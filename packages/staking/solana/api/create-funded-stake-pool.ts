@@ -9,30 +9,11 @@ import type {
   InstructionGroupsResult,
   Invoker,
   NewStakePool,
-  StakePoolRef,
 } from "./types.js";
-import { createClientFromEnv } from "./types.js";
+import { createClientFromEnv, findFreeStakePoolNonce, isStakePoolRef } from "./types.js";
 
 /** The fixed reward pool is always created at index 0 for a fund-once stake pool. */
 const REWARD_POOL_NONCE = 0;
-
-function isStakePoolRef(
-  params: CreateFundedStakePoolParams,
-): params is StakePoolRef & Partial<Record<keyof NewStakePool, never>> & FundedRewards {
-  return "stakePool" in params;
-}
-
-async function findFreeStakePoolNonce(client: SolanaStakingClient, mint: PublicKey): Promise<number> {
-  const stakePools = await client.searchStakePools({ mint });
-  const usedNonces = new Set(stakePools.map(({ account }) => account.nonce));
-
-  let nonce = 0;
-  while (usedNonces.has(nonce)) {
-    nonce += 1;
-  }
-
-  return nonce;
-}
 
 /**
  * Builds the fixed reward pool creation group and the fund group for a newly created or existing
