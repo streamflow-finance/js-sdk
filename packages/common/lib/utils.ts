@@ -19,6 +19,20 @@ export const getBN = (value: number, decimals: number): BN => {
   return resultE.div(new BN(1e9));
 };
 
+export type AmountLike = BN | bigint | number | string;
+
+/**
+ * Whole base units only. A fractional `number` is truncated (`1.5` becomes `1`), a `string` must be a decimal integer,
+ * and a `number` at or above 2^53 is rejected by bn.js — pass a `bigint` or a `string` for amounts that large.
+ * The `bigint` branch goes through `toString()` because bn.js has no `bigint` constructor.
+ */
+export const toBN = (value: AmountLike): BN => {
+  if (typeof value === "bigint") {
+    return new BN(value.toString());
+  }
+  return new BN(value);
+};
+
 /**
  * Used for token amounts conversion from their Big Number representation to number.
  * Get value in the highest units from BN representation of the same value in the smallest units.

@@ -59,6 +59,20 @@ const client = new SolanaDistributorClient({
 });
 ```
 
+## Composable API
+
+The helpers live in `@streamflow/distributor/solana/api`; every export carries JSDoc, which TypeDoc renders. The steps below show the order of calls.
+
+Each function returns instructions and does not send.
+
+### How an airdrop works
+
+1. Build the tree with `buildRecipientsCsv` and `createAirdropTree`.
+2. Describe the schedule with `buildAirdropSchedule` and `buildCreateDistributorData`.
+3. Create the distributor with `createAirdrop`, then sign and send the instructions with your own code.
+4. Claim with `claimAirdrop`.
+5. Claw back with `clawbackAirdrop`.
+
 ## Create an Airdrop (Distributor account)
 
 ```javascript

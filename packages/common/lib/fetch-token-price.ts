@@ -1,4 +1,5 @@
 import { ICluster } from "../solana/types.js";
+import { httpError } from "./http-error.js";
 
 export type TokensPricesResponse = {
   data: Record<string, TokenPriceResult>;
@@ -23,13 +24,8 @@ export const fetchTokenPrice = async (
   const timeout = options?.timeoutMs ? setTimeout(() => controller.abort(), options.timeoutMs) : undefined;
 
   try {
-    const res = await impl(url, {
-      headers: { "Content-Type": "application/json" },
-      signal: controller.signal,
-    });
-    if (!res.ok) {
-      throw new Error(`Price API error: ${res.status} ${res.statusText}`);
-    }
+    const res = await impl(url, { signal: controller.signal });
+    if (!res.ok) throw await httpError("Price API error", res);
     const json = (await res.json()) as TokensPricesResponse;
     const entry = json?.data?.[mintId];
     return { id: mintId, value: typeof entry?.value === "number" ? entry.value : undefined };
