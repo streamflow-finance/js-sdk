@@ -33,15 +33,15 @@ Once the PR is opened and the required tests pass, the `Alpha Release` workflow 
 **The Workflow:**
 
 *   The workflow checks out your code.
-*   It determines the base version from `lerna.json`.
+*   It determines the base version from the SDK packages' `package.json` (all SDK packages share one version).
 *   It calculates the alpha version using the pattern: `{base_version}-alpha.p{PR_NUMBER}.{SHORT_GIT_SHA}`.
     *   **Example:** If the base version is `1.2.3`, the PR number is `456`, and the short commit SHA is `abcdef0`, the alpha version will be `1.2.3-alpha.p456.abcdef0`.
-*   It modifies the `lerna.json` and package `package.json` files locally within the workflow runner to use this alpha version.
+*   It modifies the SDK `package.json` files locally within the workflow runner to use this alpha version.
 *   It builds all packages using these modified versions.
-*   It publishes the packages to NPM with the `--dist-tag alpha` flag.
+*   It publishes the packages to NPM with the `--tag alpha` flag.
 *   It adds or updates a comment on the PR with the published version number and a link to the NPM package page.
 
-**Important:** The version bump happens *only* within the workflow run to facilitate the build and publish. The changes to `lerna.json` and `package.json` are **not** committed or pushed back to your PR branch.
+**Important:** The version bump happens *only* within the workflow run to facilitate the build and publish. The changes to the SDK `package.json` files are **not** committed or pushed back to your PR branch.
 
 **How to Skip an Alpha Release for a Specific Commit:**
 

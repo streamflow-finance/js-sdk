@@ -22,7 +22,7 @@ runs:
       id: resolve
       shell: bash
       run: |
-        BASE_VERSION=$(node -p 'require("./lerna.json").version')
+        BASE_VERSION=$(node -p 'require("./packages/common/package.json").version')
         SHORT_SHA=$(git rev-parse --short HEAD)
 
         if [ "$EVENT_NAME" = "pull_request" ] && [ "$PR_MERGED" = "true" ]; then

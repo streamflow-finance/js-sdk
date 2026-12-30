@@ -81,11 +81,14 @@
     "build": "rm -rf dist && tsup && pnpm copyIdls",
     "dev": "pnpm copyIdls && tsup --watch",
     "typecheck": "tsc --noEmit",
-    "pack": "pnpm build && pnpm pack",
+    "pack": "pnpm pack",
+    "docs:build": "typedoc",
     "test": "vitest run",
     "lint": "eslint .",
     "lint:fix": "eslint --fix .",
-    "prepublishOnly": "pnpm run lint && pnpm run test && pnpm run build"
+    "prepublishOnly": "pnpm run lint && pnpm run test && pnpm run build",
+    "validate": "publint",
+    "validate:types": "attw --pack --profile node16 ."
   },
   "gitHead": "a37306eba0e762af096db642fa22f07194014cfd",
   "devDependencies": {

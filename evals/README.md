@@ -1,7 +1,7 @@
 # Skill evals
 
 Local-only LLM evals for the agent skills in [`../skills`](../skills). This package is private and is not part of
-the pnpm workspace or Lerna, so it does not install, build or publish with the SDK packages.
+the pnpm workspace or Nx, so it does not install, build or publish with the SDK packages.
 
 ## Run
 
