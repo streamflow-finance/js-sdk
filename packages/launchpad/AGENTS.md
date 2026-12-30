@@ -1,53 +1,23 @@
 # @streamflow/launchpad
 
-Token launchpad with dynamic vesting. Users deposit quote tokens, then claim allocated base tokens via vesting streams. **Only package with a cross-protocol dependency** on `@streamflow/stream`.
+Token launchpad with dynamic vesting: deposits quote tokens, then claims allocated base tokens as vesting streams.
 
-Shared TypeScript/import/test/generated-code conventions: [`CODESTYLE.md`](../../CODESTYLE.md).
+## Where to look
 
-## STRUCTURE
-```
-launchpad/
-├── index.ts                    # Named export: SolanaLaunchpadClient; wildcard re-exports types, derive-accounts
-├── solana/
-│   ├── client.ts               # SolanaLaunchpadClient (~468 lines, simplest client)
-│   ├── types.ts                # Launchpad, DepositAccount, ICreateLaunchpad, etc.
-│   ├── constants.ts            # PROGRAM_ID, byte offsets
-│   ├── descriptor/             # Auto-generated Anchor IDL (streamflow_launchpad)
-│   └── lib/
-│       └── derive-accounts.ts  # deriveLaunchpadPDA, deriveDepositPDA
-└── tsup.config.ts              # Entries: index, descriptor
-```
+- Client methods → `solana/client.ts`
+- Types → `solana/types.ts`
+- PDAs → `solana/lib/derive-accounts.ts`
+- Program ID and offsets → `solana/constants.ts`
+- IDL → `solana/descriptor/`
 
-## WHERE TO LOOK
-| Task | File | Notes |
-|------|------|-------|
-| Add launchpad method | `solana/client.ts` | |
-| Add launchpad type | `solana/types.ts` | |
-| Add PDA derivation | `solana/lib/derive-accounts.ts` | |
-| Update IDL | `solana/descriptor/` | |
+## Gotchas
 
-## KEY METHODS (SolanaLaunchpadClient)
-- **Create**: `createLaunchpad()`, `prepareCreateLaunchpadInstructions()`
-- **Fund**: `fundLaunchpad()`, `prepareFundLaunchpadInstructions()`
-- **Deposit**: `deposit()`, `prepareDepositInstructions()`
-- **Claim**: `claimDeposits()`, `prepareClaimDepositsInstructions()`
-- **Vested claim**: `claimAllocatedVested()`, `prepareClaimAllocatedVestedInstructions()` — creates a vesting stream under the hood
-- **Query**: `getLaunchpad()`, `searchLaunchpads()`, `getDepositAccount()`
-- **Execute**: `execute()` — generic instruction execution with error translation
+- `prepareClaimAllocatedVestedInstructions()` generates a fresh `Keypair` for the stream account and returns it as `streamKeypair`; the transaction must be signed with it (`claimAllocatedVested()` does this).
+- `claimAllocatedVested()` defaults `computeLimit` to `280_000` when unset.
+- `program` is the public Anchor `Program` instance; `vestingId` and `dynamicVestingId` are private and derived from stream's `PROGRAM_ID` / `ALIGNED_UNLOCKS_PROGRAM_ID` unless overridden via client options `programIds`.
+- The package root re-exports `constants` as a namespace (matches staking).
+- Deposit memo is sent as a raw Memo program instruction.
 
-## WHY IT DEPENDS ON @streamflow/stream
-`claimAllocatedVested()` creates a Streamflow vesting stream on-chain. This requires:
-- `deriveContractPDA`, `deriveEscrowPDA` from stream's PDA helpers
-- `ALIGNED_UNLOCKS_PROGRAM_ID`, `FEE_ORACLE_PUBLIC_KEY`, `WITHDRAWOR_PUBLIC_KEY`, `PROGRAM_ID` from stream's constants
-- `OracleType` from stream's types
+## Decisions
 
-## CONVENTIONS (PACKAGE-SPECIFIC)
-- Simplest client in the monorepo (~468 lines)
-- `program` property exposes Anchor Program instance directly (like staking, unlike stream)
-- Index re-exports `constants` as a namespace (matches staking pattern)
-- Has `vestingId` and `dynamicVestingId` properties — references to on-chain program IDs for the vesting layer
-- `prepareDepositInstructions()` uses manual `keys` array construction instead of Anchor's account resolution (non-standard)
-
-## NOTES
-- No tests exist for this package
-- `claimAllocatedVested()` generates a new `Keypair` for the stream account — the keypair is returned in the result so caller can track it
+- Depends on `@streamflow/stream` because launchpad creates aligned-vesting streams: it uses stream's PDA derivations, program IDs, oracle/test-oracle helpers, and `OracleType`.
