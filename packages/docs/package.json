@@ -13,7 +13,7 @@
     "preview": "react-router build && vite preview",
     "cf-typegen": "wrangler types",
     "generate-api": "npx tsx scripts/generate-api-docs.ts && npx tsx scripts/postprocess-api-docs.ts",
-    "typecheck": "react-router typegen && tsc"
+    "typecheck": "wrangler types && react-router typegen && tsc"
   },
   "dependencies": {
     "fumadocs-core": "^16.0.0",

@@ -26,7 +26,8 @@
     "pack": "lerna run pack",
     "test": "lerna run test",
     "lint": "lerna run lint",
-    "tsc:lint": "lerna run tsc:lint",
+    "lint:fix": "lerna run lint:fix",
+    "typecheck": "pnpm -r typecheck",
     "docs:build": "lerna exec -- typedoc",
     "validate-types": "lerna exec --ignore @streamflow/docs -- attw --pack --profile node16 .",
     "validate-packages": "lerna exec -- publint && pnpm validate-types",
@@ -46,7 +47,6 @@
     "watch:docs": "typedoc --out dist/docs",
     "watch:docs:serve": "pnpx serve dist/docs -p 51921",
     "serve:docs": "pnpm run --stream \"/^watch:docs.*/\"",
-    "watch:build-pack": "node scripts/watch-build-pack.cjs",
     "fumadocs:dev": "pnpm --filter @streamflow/docs dev",
     "fumadocs:build": "pnpm --filter @streamflow/docs generate-api && pnpm --filter @streamflow/docs build",
     "fumadocs:generate-api": "pnpm --filter @streamflow/docs generate-api"

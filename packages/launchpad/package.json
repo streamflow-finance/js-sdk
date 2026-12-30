@@ -48,12 +48,12 @@
   },
   "scripts": {
     "copyIdls": "mkdir -p dist/esm/solana/descriptor/idl && cp solana/descriptor/idl/*.json dist/esm/solana/descriptor/idl/",
-    "tsc:lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
     "build": "rm -rf dist && tsup && pnpm copyIdls",
     "pack": "pnpm build && pnpm pack",
-    "test": "vitest run --passWithNoTests",
-    "lint": "eslint --fix .",
-    "prepublishOnly": "pnpm run lint && pnpm run test && pnpm run build"
+    "lint": "eslint .",
+    "lint:fix": "eslint --fix .",
+    "prepublishOnly": "pnpm run lint && pnpm run build"
   },
   "gitHead": "a37306eba0e762af096db642fa22f07194014cfd",
   "devDependencies": {

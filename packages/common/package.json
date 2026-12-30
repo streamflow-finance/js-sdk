@@ -37,11 +37,12 @@
   },
   "scripts": {
     "build": "rm -rf dist; tsup",
-    "tsc:lint": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "dev": "tsup --watch",
     "pack": "pnpm build && pnpm pack",
-    "lint": "eslint --fix .",
+    "lint": "eslint .",
+    "lint:fix": "eslint --fix .",
     "lint-config": "eslint --print-config",
     "prepublishOnly": "pnpm run lint && pnpm run build"
   },

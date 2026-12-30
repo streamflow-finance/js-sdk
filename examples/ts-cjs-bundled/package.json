@@ -7,7 +7,7 @@
     "build": "vite build",
     "start": "node dist/index.js",
     "verify": "npm run build && node dist/index.js",
-    "validate-types": "tsc --noEmit"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@streamflow/stream": "workspace:*",
