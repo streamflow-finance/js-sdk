@@ -1,11 +1,11 @@
 import { type PublicKey } from "@solana/web3.js";
 import BN from "bn.js";
+import { type Invoker } from "@streamflow/common";
 
 import type { ICreateLinearStreamData } from "../types.js";
-import type { CreateInstructionResult, Env, Invoker, NativeOptions } from "./types.js";
+import type { CreateInstructionResult, Env, NativeOptions } from "./types.js";
 import { create } from "./create.js";
 
-/** Inputs for createLock: one recipient, amount, and unlock time. */
 export interface ICreateLockParams {
   recipient: string;
   tokenId: string;

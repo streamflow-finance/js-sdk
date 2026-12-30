@@ -1,12 +1,12 @@
 import { PublicKey } from "@solana/web3.js";
+import { type Invoker } from "@streamflow/common";
 import BN from "bn.js";
 
 import type { ICreateLinearStreamData } from "../types.js";
-import type { BatchInstructionResult, CreateInstructionResult, Env, Invoker, NativeOptions } from "./types.js";
-import { createClientFromEnv, normalizeInvoker } from "./types.js";
+import type { BatchInstructionResult, CreateInstructionResult, Env, NativeOptions } from "./types.js";
+import { createClientFromEnv } from "./types.js";
 import { create } from "./create.js";
 
-/** Inputs for createVesting: schedule, optional cliff and allocation, and permissions. */
 export interface ICreateVestingParams {
   recipient: string;
   tokenId: string;
@@ -146,15 +146,13 @@ export async function createVesting(
     ...(params.tokenProgramId !== undefined && { tokenProgramId: params.tokenProgramId }),
   };
 
-  const normalizedInvoker = normalizeInvoker(invoker);
-
   const [mainResult, allocResult] = await Promise.all([
     client.buildCreateTransactionInstructions(mainData, {
-      sender: normalizedInvoker,
+      sender: invoker,
       isNative: env.isNative ?? false,
     }),
     client.buildCreateTransactionInstructions(allocData, {
-      sender: normalizedInvoker,
+      sender: invoker,
       isNative: env.isNative ?? false,
     }),
   ]);

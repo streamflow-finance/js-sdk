@@ -1,9 +1,8 @@
-import { pk } from "@streamflow/common";
+import { pk, type Invoker } from "@streamflow/common";
 
-import type { Env, FundRewardPoolParams, InstructionGroupsResult, Invoker } from "./types.js";
+import type { Env, FundRewardPoolParams, InstructionGroupsResult } from "./types.js";
 import { createClientFromEnv } from "./types.js";
 
-/** Builds the later top-up instructions for an existing reward pool. */
 export async function fundRewardPool(
   params: FundRewardPoolParams,
   invoker: Invoker,

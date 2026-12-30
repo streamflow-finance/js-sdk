@@ -74,6 +74,18 @@ The protocol has passed a security audit. Reports are on [Notion](https://www.no
   yarn add @streamflow/launchpad
 ```
 
+## Agent skills
+
+Skills for AI coding agents live in [`skills/`](./skills):
+- `stream-creation` - create token locks and vesting streams in code with `@streamflow/stream`, including unsigned transactions for an external wallet.
+
+```bash
+# install from this repository
+npx skills add streamflow-finance/js-sdk
+# or, in a project that already depends on @streamflow/stream
+npx skills sync
+```
+
 ## Browser
 
 In a browser you need polyfills for Node built-ins. The SDK imports `node:` modules, for example `node:crypto`. Some dependencies import those modules without the `node:` prefix, so polyfill both forms.

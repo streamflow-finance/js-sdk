@@ -20,11 +20,11 @@ Core vesting/stream protocol SDK; `SolanaStreamClient` covers standard and price
 - `getClosedStreams()` swallows errors in production (logs via `isDev`; throws only in dev) and returns partial results.
 - Program IDs and `FEE_ORACLE_PUBLIC_KEY` are per-cluster maps; index by cluster, never hardcode mainnet.
 - Batch create: `metadatas[i]` aligns with `instructionsBatch[i]`.
-- `prepareTopupInstructions()` accepts `IPrepareTopUpstreamExt` (`{ publicKey }`); `topup()` requires a signer (`ITopUpStreamExt`) because it signs and sends.
+- `SolanaStreamClient.topup()` signs and sends; the composable `topup()` in `solana/api/topup.ts` only builds instructions. Same name, different contract.
 
 ## Decisions
 
-- `build*` helpers (e.g. `buildCreateTransactionInstructions`) include ATA creation and WSOL wrapping; `prepare*Instructions` return only protocol instructions. Composable phase 1 functions use the `build*` layer so callers get a complete instruction set.
+- `build*` helpers (e.g. `buildCreateTransactionInstructions`) add sender-side ATA creation and WSOL wrapping around `prepare*Instructions`; some `prepare*Instructions` already include their own ATA or WSOL setup, so check the method before adding it. Composable phase 1 functions call whichever layer returns a complete instruction set.
 - Phase 1 functions in `solana/api/` delegate to `StreamClient`; phase 2 (`buildTransaction`) and phase 3 (`sign`/`execute`) wrap `@streamflow/common` directly and need no client.
-- `invoker` is a separate parameter (typed loosely as `{ publicKey }`; `normalizeInvoker` accepts string keys) so wallet adapters, keypairs, and plain objects all work.
+- `invoker` is a separate `Invoker` parameter on prepare paths, and `normalizeInvoker()` accepts string keys, so wallet adapters, keypairs, and plain objects all work. Methods that sign need a `SignerWalletAdapter | Keypair`.
 - Re-exports `ContractError`, `ICluster`, `getBN`, `getNumberFromBN` from `@streamflow/common` so consumers don't need both packages.

@@ -1,4 +1,9 @@
-import { ASSOCIATED_TOKEN_PROGRAM_ID, TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from "@solana/spl-token";
+import {
+  ASSOCIATED_TOKEN_PROGRAM_ID,
+  TOKEN_2022_PROGRAM_ID,
+  TOKEN_PROGRAM_ID,
+  getAssociatedTokenAddressSync,
+} from "@solana/spl-token";
 import { Keypair, PublicKey } from "@solana/web3.js";
 import BN from "bn.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -155,6 +160,32 @@ describe("createFundedStakePool()", () => {
 
     expect(result.stakePool.equals(EXISTING_STAKE_POOL)).toBe(true);
     expect(result.rewardPool?.equals(rewardPoolPda)).toBe(true);
+  });
+
+  it("routes a Token-2022 reward mint through both reward groups for an existing stake pool", async () => {
+    const client = makeClient();
+    const result = await createFundedStakePool(
+      { stakePool: EXISTING_STAKE_POOL.toBase58(), ...REWARDS, rewardTokenProgramId: TOKEN_2022_PROGRAM_ID },
+      INVOKER,
+      { client },
+    );
+
+    const rewardPoolProgram = client.programs.rewardPoolProgram;
+    const [createPoolIx, fundPoolIx] = result.instructionGroups
+      .flat()
+      .filter((ix) => ix.programId.equals(rewardPoolProgram.programId))
+      .map((ix) => decodeInstruction(client, "rewardPoolProgram", ix));
+
+    expect(createPoolIx!.name).toBe("createPool");
+    expect(createPoolIx!.accounts.mint!.equals(REWARD_MINT)).toBe(true);
+    expect(createPoolIx!.accounts.tokenProgram!.equals(TOKEN_2022_PROGRAM_ID)).toBe(true);
+    expect(fundPoolIx!.name).toBe("fundPool");
+    expect(fundPoolIx!.accounts.tokenProgram!.equals(TOKEN_2022_PROGRAM_ID)).toBe(true);
+    expect(
+      fundPoolIx!.accounts.from!.equals(
+        getAssociatedTokenAddressSync(REWARD_MINT, INVOKER.publicKey, true, TOKEN_2022_PROGRAM_ID),
+      ),
+    ).toBe(true);
   });
 });
 

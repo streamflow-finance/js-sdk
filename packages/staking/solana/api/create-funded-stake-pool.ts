@@ -1,27 +1,16 @@
 import { type PublicKey, type TransactionInstruction } from "@solana/web3.js";
-import { pk } from "@streamflow/common";
+import { pk, type Invoker } from "@streamflow/common";
 
 import type { SolanaStakingClient } from "../client.js";
-import type {
-  CreateFundedStakePoolParams,
-  Env,
-  FundedRewards,
-  InstructionGroupsResult,
-  Invoker,
-  NewStakePool,
-} from "./types.js";
+import type { CreateFundedStakePoolParams, Env, FundedRewards, InstructionGroupsResult } from "./types.js";
 import { createClientFromEnv, findFreeStakePoolNonce, isStakePoolRef } from "./types.js";
 
 /** The fixed reward pool is always created at index 0 for a fund-once stake pool. */
 const REWARD_POOL_NONCE = 0;
 
-/**
- * Builds the fixed reward pool creation group and the fund group for a newly created or existing
- * stake pool.
- */
 async function prepareFundedRewardPool(
   client: SolanaStakingClient,
-  params: FundedRewards & Partial<Pick<NewStakePool, "tokenProgramId">>,
+  params: FundedRewards,
   stakePool: PublicKey,
   extParams: { invoker: Invoker },
 ): Promise<{ instructionGroups: TransactionInstruction[][]; rewardPool: PublicKey }> {
@@ -36,7 +25,7 @@ async function prepareFundedRewardPool(
       rewardPeriod: params.rewardPeriod,
       permissionless: params.rewardPoolPermissionless ?? false,
       lastClaimPeriodOpt: params.lastClaimPeriod ?? null,
-      tokenProgramId: params.tokenProgramId,
+      tokenProgramId: params.rewardTokenProgramId,
     },
     extParams,
   );
@@ -49,7 +38,7 @@ async function prepareFundedRewardPool(
       amount: params.amount,
       feeValue: params.feeValue ?? null,
       rewardPoolType: "fixed",
-      tokenProgramId: params.tokenProgramId,
+      tokenProgramId: params.rewardTokenProgramId,
     },
     extParams,
   );
@@ -58,9 +47,7 @@ async function prepareFundedRewardPool(
 }
 
 /**
- * Builds the instruction groups for creating a fund-once stake pool with one fixed reward pool and
- * funding that reward pool, or for adding that reward pool to an existing stake pool. Each group
- * comes from one client `prepare*` call and must be sent as a separate transaction.
+ * Each group comes from one client `prepare*` call and must be sent as a separate transaction.
  */
 export async function createFundedStakePool(
   params: CreateFundedStakePoolParams,

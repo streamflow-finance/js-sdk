@@ -17,3 +17,4 @@ Foundation package: shared types, Solana transaction lifecycle, BN utilities. Al
 - `solana/rpc/priority-fee-estimate/general.ts` exports are deprecated; use `percentile.ts` (`priorityFeeEstimationPercentile`).
 - `prepareBaseInstructions` ignores function-valued `computePrice`/`computeLimit`; resolve estimators first via `createAndEstimateTransaction` (used by staking and distributor writes). `buildTransaction` likewise applies only numeric values.
 - `isDev` is true only when `NODE_ENV` is `development` (or `import.meta.env.DEV`); stream uses it to decide throw vs `console.warn`.
+- `pk()` throws `Assertion failed: Invalid public key input` (web3.js error in `cause`) on an invalid string.

@@ -1,9 +1,11 @@
+import { type SignerWalletAdapter } from "@solana/wallet-adapter-base";
 import {
   type TransactionInstruction,
   type AccountInfo,
   type BlockhashWithExpiryBlockHeight,
   type Commitment,
   type Context,
+  type Keypair,
   type PublicKey,
   type VersionedTransaction,
 } from "@solana/web3.js";
@@ -51,10 +53,21 @@ export type ITransactionExtResolved<T extends ITransactionExt = ITransactionExt>
   [AK in keyof KeysNotOfA<T, ITransactionExt>]: T[AK];
 } & ITransactionExtResolvedValues;
 
+/**
+ * Anything that exposes a public key (a `Keypair`, a wallet adapter, or a plain object); enough to build instructions, signing needs a signer.
+ */
+export type Invoker = {
+  publicKey: string | PublicKey | null;
+};
+
+/** Enough to build instructions; no signing API needed. */
+export interface IPrepareExt extends ITransactionExt {
+  invoker: Invoker;
+}
+
+/** For methods that sign and send. */
 export interface IInteractExt extends ITransactionExt {
-  invoker: {
-    publicKey: string | PublicKey | null;
-  };
+  invoker: SignerWalletAdapter | Keypair;
 }
 
 export interface Account {

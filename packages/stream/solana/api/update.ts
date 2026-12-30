@@ -1,6 +1,8 @@
+import { type Invoker } from "@streamflow/common";
+
 import type { IUpdateData } from "../types.js";
-import type { Env, InstructionResult, Invoker } from "./types.js";
-import { createClientFromEnv, normalizeInvoker } from "./types.js";
+import type { Env, InstructionResult } from "./types.js";
+import { createClientFromEnv } from "./types.js";
 
 /**
  * Builds update instructions; aligned streams reject amountPerPeriod and automatic withdrawal. The SDK has no wrapper
@@ -10,7 +12,7 @@ export async function update(params: IUpdateData, invoker: Invoker, env: Env): P
   const client = createClientFromEnv(env);
 
   const ixs = await client.prepareUpdateInstructions(params, {
-    invoker: normalizeInvoker(invoker),
+    invoker,
   });
 
   return { instructions: ixs };

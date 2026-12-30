@@ -1,12 +1,12 @@
 import { type PublicKey } from "@solana/web3.js";
 import type BN from "bn.js";
+import { type Invoker } from "@streamflow/common";
 
 import type { ICreateAlignedStreamData, OracleTypeName } from "../types.js";
-import type { CreateInstructionResult, Env, Invoker, NativeOptions } from "./types.js";
+import type { CreateInstructionResult, Env, NativeOptions } from "./types.js";
 import { buildLockParams } from "./create-lock.js";
 import { create } from "./create.js";
 
-/** Inputs for createPriceLock: lock fields plus the oracle, maxPrice, and optional floor and expiry. */
 export interface ICreatePriceLockParams {
   recipient: string;
   tokenId: string;

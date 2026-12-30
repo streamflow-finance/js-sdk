@@ -15,8 +15,8 @@ pnpm + Lerna monorepo publishing Solana protocol SDKs (`@streamflow/*`): TypeScr
 
 - `packages/`: common, stream, staking, distributor, launchpad (publishable), `packages/eslint-config` (private), `packages/docs`. common ← stream, staking, distributor; launchpad → stream.
 - `packages/distributor` alone wraps its entry (`export * as StreamflowDistributorSolana`) and exposes a `./solana` subpath; intentional, don't normalize.
-- Specs: `packages/<pkg>/__tests__/solana/` (some packages add `api/`, `api-public/` under it) and `packages/common/__tests__/lib/`; `packages/launchpad` has none.
-- `examples/`: one app per JS/TS × ESM/CJS × bundled/unbundled combination, see `examples/README.md`. `skills/`: consumer skills (e.g. `skills/stream-creation/SKILL.md`). `scripts/`: build helpers (`convertBN.sh`).
+- Specs: `packages/<pkg>/__tests__/solana/` (some packages add `api/`, `api-public/` under it) and `packages/common/__tests__/`; `packages/launchpad` has none.
+- `examples/`: one app per JS/TS × ESM/CJS × bundled/unbundled combination, see `examples/README.md`. `skills/`: consumer skills (e.g. `skills/stream-creation/SKILL.md`); the stream package copies `skills/` into `dist/skills` on build (`copySkills`), so editing them changes the published stream package. `evals/`: LLM evals for `skills/`, a private standalone package outside the pnpm workspace (own lockfile); see `evals/README.md`. `scripts/`: build helpers (`convertBN.sh`).
 - `docs/`: committed TypeDoc output for GitHub Pages (`.github/workflows/docs.yml`); `packages/docs/` is the Fumadocs site deployed to Cloudflare.
 - Build: `tsup.config.base.ts` plus each package's tsup config.
 

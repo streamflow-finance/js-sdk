@@ -1,14 +1,13 @@
 import { type PublicKey } from "@solana/web3.js";
 import type BN from "bn.js";
-import { getBN } from "@streamflow/common";
+import { getBN, type Invoker } from "@streamflow/common";
 
 import { ALIGNED_PRECISION_FACTOR_POW } from "../constants.js";
 import type { ICreateAlignedStreamData, OracleTypeName } from "../types.js";
-import type { CreateInstructionResult, Env, Invoker, NativeOptions } from "./types.js";
+import type { CreateInstructionResult, Env, NativeOptions } from "./types.js";
 import { buildVestingParams } from "./create-vesting.js";
 import { create } from "./create.js";
 
-/** Inputs for createPriceVesting: vesting fields plus targetDuration, maxDuration, the oracle, and maxPrice. */
 export interface ICreatePriceVestingParams {
   recipient: string;
   tokenId: string;

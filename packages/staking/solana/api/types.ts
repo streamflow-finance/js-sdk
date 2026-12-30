@@ -1,20 +1,22 @@
-import {
-  type Commitment,
-  type Connection,
-  type Keypair,
-  type PublicKey,
-  type TransactionInstruction,
-} from "@solana/web3.js";
-import { type SignerWalletAdapter } from "@solana/wallet-adapter-base";
+import { type Commitment, Connection, type PublicKey, type TransactionInstruction } from "@solana/web3.js";
 import { ICluster } from "@streamflow/common";
 import type BN from "bn.js";
 
 import { SolanaStakingClient } from "../client.js";
 import type { ClawbackRewardPoolArgs, CreateStakePoolArgs, FundPoolArgs } from "../types.js";
 
+type ProgramIds = {
+  stakePool?: string;
+  rewardPool?: string;
+  rewardPoolDynamic?: string;
+  feeManager?: string;
+  governor?: string;
+};
+
 type EnvBase = {
   commitment?: Commitment;
   client?: SolanaStakingClient;
+  programIds?: ProgramIds;
 };
 
 type EnvWithClient = EnvBase & { client: SolanaStakingClient };
@@ -25,18 +27,33 @@ type EnvWithRpcUrl = EnvBase & { rpcUrl: string; cluster?: ICluster };
 
 export type Env = EnvWithClient | EnvWithConnection | EnvWithRpcUrl;
 
-export type Invoker = SignerWalletAdapter | Keypair;
-
 export interface InstructionGroupsResult {
   /** Instruction groups the caller must send, in order. */
   instructionGroups: TransactionInstruction[][];
-  /** Stake pool the instructions target. */
   stakePool: PublicKey;
   /** Reward pool the instructions target, when it was derived while preparing them. */
   rewardPool?: PublicKey;
 }
 
-/** Params of a stake pool to create as part of the call. */
+/** All instructions fit one transaction; flows that need several return `InstructionGroupsResult`. */
+export interface InstructionResult {
+  instructions: TransactionInstruction[];
+}
+
+export function resolveConnection(env: Env): Connection {
+  if ("connection" in env) {
+    return env.connection;
+  }
+
+  if ("rpcUrl" in env) {
+    return new Connection(env.rpcUrl, {
+      commitment: env.commitment,
+    });
+  }
+
+  throw new Error("Env must provide a client, a connection, or an rpcUrl");
+}
+
 export type NewStakePool = Omit<CreateStakePoolArgs, "nonce"> & { nonce?: number };
 /** An existing stake pool: its address. Token program defaults to SPL Token when the pool exists. */
 export type StakePoolRef = { stakePool: string | PublicKey };
@@ -45,8 +62,23 @@ export type StakePoolInput =
   | (StakePoolRef & Partial<Record<keyof NewStakePool, never>>)
   | (NewStakePool & { stakePool?: never });
 
+export interface RewardPoolRef {
+  mint: string | PublicKey;
+  nonce: number;
+  tokenProgramId?: string | PublicKey;
+  rewardPoolType?: "fixed" | "dynamic";
+}
+
+export interface ClaimRewardPoolRef extends RewardPoolRef {
+  rewardPool?: string | PublicKey;
+  governor?: string | PublicKey;
+  vote?: string | PublicKey;
+}
+
 export interface FundedRewards {
   rewardMint: string | PublicKey;
+  /** Token program of `rewardMint`. Defaults to SPL Token; needed when the mint is Token-2022. */
+  rewardTokenProgramId?: string | PublicKey;
   /** Rate: raw reward tokens per unit of effective stake per `rewardPeriod`. */
   rewardAmount: BN;
   rewardPeriod: BN;
@@ -127,6 +159,7 @@ export function createClientFromEnv(env: Env): SolanaStakingClient {
       clusterUrl: env.connection.rpcEndpoint,
       cluster: env.cluster,
       commitment: env.commitment,
+      programIds: env.programIds,
     });
   }
 
@@ -135,8 +168,9 @@ export function createClientFromEnv(env: Env): SolanaStakingClient {
       clusterUrl: env.rpcUrl,
       cluster: env.cluster ?? ICluster.Mainnet,
       commitment: env.commitment,
+      programIds: env.programIds,
     });
   }
 
-  return env.client;
+  throw new Error("Env must provide a client, a connection, or an rpcUrl");
 }

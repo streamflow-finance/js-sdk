@@ -1,18 +1,19 @@
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { type PublicKey, type TransactionInstruction } from "@solana/web3.js";
-import { invariant, pk } from "@streamflow/common";
+import { pk, type Invoker } from "@streamflow/common";
 
-import type { ContinuousStakePoolResult, CreateContinuousStakePoolParams, Env, Invoker } from "./types.js";
+import type { ContinuousStakePoolResult, CreateContinuousStakePoolParams, Env } from "./types.js";
 import { createClientFromEnv, findFreeStakePoolNonce, isStakePoolRef } from "./types.js";
 
 /**
- * Builds the instruction groups for creating a continuous stake pool with a dynamic reward pool and
- * its fund delegate, or for adding that reward pool and fund delegate to an existing stake pool.
  * Each group comes from one client `prepare*` call and must be sent as a separate transaction.
  *
  * Dynamic pools credit all funding received before any stake exists to the first depositor
  * (`reward_pool.rs:165` in the program); stake before `fundDelegate.startTs` if the creator should
  * hold the first periods' funding.
+ *
+ * All accounts are derived up front, so the instruction groups can be executed in order even though the stake
+ * pool and reward pool do not exist on-chain yet.
  */
 export async function createContinuousStakePool(
   params: CreateContinuousStakePoolParams,
@@ -21,7 +22,6 @@ export async function createContinuousStakePool(
 ): Promise<ContinuousStakePoolResult> {
   const client = createClientFromEnv(env);
   const extParams = { invoker };
-  invariant(invoker.publicKey, "Invoker publicKey is not set");
 
   const instructionGroups: TransactionInstruction[][] = [];
   let stakePool: PublicKey;
