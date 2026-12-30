@@ -27,8 +27,13 @@ jobs:
         run: pnpm lint
       - name: 🧪 Run Tests
         run: pnpm test
+      # packages/docs needs Node 22+ (its engines; wrangler requires it), so older matrix entries skip it.
       - name: Typecheck
+        if: matrix.node-version >= 22
         run: pnpm typecheck
+      - name: Typecheck (without docs)
+        if: matrix.node-version < 22
+        run: pnpm -r --filter '!@streamflow/docs' typecheck
       - name: 🔍 Validate Packages
         run: pnpm validate-packages
       - name: 📝 Validate Examples
