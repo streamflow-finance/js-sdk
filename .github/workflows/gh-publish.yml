@@ -28,6 +28,11 @@ jobs:
       pr_number: ${{ steps.resolve.outputs.pr_number }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ (github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.pull_request.head.sha) || github.sha }}
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version-file: .nvmrc
       - uses: ./.github/actions/resolve-version
         id: resolve
 
@@ -56,23 +61,21 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - uses: ./.github/actions/setup-node
         with:
-          ref: ${{ needs.resolve-version.outputs.release_type == 'stable' && github.sha || '' }}
+          ref: ${{ needs.resolve-version.outputs.release_type == 'stable' && github.sha || github.event.pull_request.head.sha || github.ref }}
       - name: Version bump (alpha)
         if: needs.resolve-version.outputs.release_type == 'alpha'
-        run: pnpm version-all "${{ needs.resolve-version.outputs.version }}" -y
+        run: pnpm version-all "${{ needs.resolve-version.outputs.version }}"
       - name: Commit version bump (alpha)
         if: needs.resolve-version.outputs.release_type == 'alpha'
         run: |
           git add -A
           git commit -m "chore: version bump to ${{ needs.resolve-version.outputs.version }} [skip ci]" --no-verify || echo "No changes to commit"
-          # Intentionally not pushed — lerna reads local package.jsons for from-package publish
+          # Intentionally not pushed — nx release publish reads local package.jsons
       - name: Build packages
         run: pnpm build
       - name: Set Current Version (stable)
         if: needs.resolve-version.outputs.release_type == 'stable'
-        run: |
-          CURRENT_VERSION=$(node -p 'require("./lerna.json").version')
-          echo "CURRENT_VERSION=${CURRENT_VERSION}" >> $GITHUB_ENV
+        run: echo "CURRENT_VERSION=${{ needs.resolve-version.outputs.version }}" >> $GITHUB_ENV
       - name: Tag Check (stable)
         if: needs.resolve-version.outputs.release_type == 'stable'
         id: tag_check
@@ -89,13 +92,13 @@ jobs:
           fi
       - name: Publish (alpha)
         if: needs.resolve-version.outputs.release_type == 'alpha'
-        run: npm run publish -- --dist-tag ${{ needs.resolve-version.outputs.dist_tag }}
+        run: pnpm run publish --tag ${{ needs.resolve-version.outputs.dist_tag }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_CONFIG_PROVENANCE: true
       - name: Publish (stable)
         if: needs.resolve-version.outputs.release_type == 'stable' && steps.tag_check.outputs.exists != 'true'
-        run: npm run publish
+        run: pnpm run publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_CONFIG_PROVENANCE: true

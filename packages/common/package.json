@@ -40,11 +40,14 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "dev": "tsup --watch",
-    "pack": "pnpm build && pnpm pack",
+    "pack": "pnpm pack",
+    "docs:build": "typedoc",
     "lint": "eslint .",
     "lint:fix": "eslint --fix .",
     "lint-config": "eslint --print-config",
-    "prepublishOnly": "pnpm run lint && pnpm run build"
+    "prepublishOnly": "pnpm run lint && pnpm run build",
+    "validate": "publint",
+    "validate:types": "attw --pack --profile node16 ."
   },
   "gitHead": "a37306eba0e762af096db642fa22f07194014cfd",
   "devDependencies": {

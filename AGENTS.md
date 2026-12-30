@@ -1,12 +1,13 @@
 # Streamflow JS SDK
 
-pnpm + Lerna monorepo publishing Solana protocol SDKs (`@streamflow/*`): TypeScript, dual ESM/CJS via tsup, Anchor-based.
+pnpm + Nx monorepo publishing Solana protocol SDKs (`@streamflow/*`): TypeScript, dual ESM/CJS via tsup, Anchor-based.
 
 ## Read next
 
 - Inside one package → `packages/<pkg>/AGENTS.md` (every publishable package has one). Package files add local rules; on conflict the nearer file wins unless a person said otherwise.
 - TypeScript, imports, formatting → `packages/eslint-config/index.js`, `.prettierrc`, `tsconfig.json` (`packages/stream/tsconfig.json` overrides `noUncheckedIndexedAccess`).
-- Releases, alphas, versions → `CONTRIBUTING.md` (alpha flow) and `lerna.json` (version). Never restate versions or formats here.
+- Releases, alphas, versions → `CONTRIBUTING.md` (alpha flow) and `packages/common/package.json` `version` (one version for all SDK packages — nx's default release set, every non-private library with a package.json, is versioned together with the fixed relationship). Never restate versions or formats here.
+- Task graph and release → `nx.json` and root `package.json` scripts. Every root script is `nx run-many` scoped to `directory:packages/*` because Nx also infers `examples/*` as projects; `build` additionally excludes `@streamflow/docs`; `typecheck` runs wherever the target is defined — `examples/*` and `@streamflow/docs` included — so CI runs the full `typecheck` only on Node ≥ 22 (`packages/docs` needs it; see `version-tests.yml`); releases are `nx release version` / `nx release publish` with git commit+tag disabled in `nx.json` (`release.version.git`), idempotent publish (already-published versions are skipped per registry).
 - Dependencies, exports → `pnpm-workspace.yaml` and the package's `packages/<pkg>/package.json` `exports`.
 - Stream/lock creation, `createLock` / `createVesting*` params → `skills/stream-creation/SKILL.md` (consumer skill, linked from `packages/stream/README.md`; update it when those params change).
 - Tool versions → `.nvmrc` and `engines` in `package.json`; CI matrix → `.github/workflows/version-tests.yml`.
@@ -16,7 +17,7 @@ pnpm + Lerna monorepo publishing Solana protocol SDKs (`@streamflow/*`): TypeScr
 - `packages/`: common, stream, staking, distributor, launchpad (publishable), `packages/eslint-config` (private), `packages/docs`. common ← stream, staking, distributor; launchpad → stream.
 - `packages/distributor` alone wraps its entry (`export * as StreamflowDistributorSolana`) and exposes a `./solana` subpath; intentional, don't normalize.
 - Specs: `packages/<pkg>/__tests__/solana/` (some packages add `api/`, `api-public/` under it) and `packages/common/__tests__/`; `packages/launchpad` has none.
-- `examples/`: one app per JS/TS × ESM/CJS × bundled/unbundled combination, see `examples/README.md`. `skills/`: consumer skills (e.g. `skills/stream-creation/SKILL.md`); the stream package copies `skills/` into `dist/skills` on build (`copySkills`), so editing them changes the published stream package. `evals/`: LLM evals for `skills/`, a private standalone package outside the pnpm workspace (own lockfile); see `evals/README.md`. `scripts/`: build helpers (`convertBN.sh`).
+- `examples/`: one app per JS/TS × ESM/CJS × bundled/unbundled combination, see `examples/README.md`. `skills/`: consumer skills (e.g. `skills/stream-creation/SKILL.md`); the stream package copies `skills/` into `dist/skills` on build (`copySkills`), so editing them changes the published stream package. `evals/`: LLM evals for `skills/`, a private standalone package outside the pnpm workspace (own lockfile); see `evals/README.md`. `scripts/`: `convertBN.sh` (build helper) and `local-unpublish.sh` (unpublishes the SDK packages from a local registry; `REGISTRY` env, default `http://localhost:4873/`).
 - `docs/`: committed TypeDoc output for GitHub Pages (`.github/workflows/docs.yml`); `packages/docs/` is the Fumadocs site deployed to Cloudflare.
 - Build: `tsup.config.base.ts` plus each package's tsup config.
 
