@@ -20,6 +20,11 @@ function assert(condition: unknown, message: string): asserts condition {
 }
 
 async function main(): Promise<void> {
+  // Node 18 does not expose the Web Crypto global that the stream instruction builders hash with.
+  if (!globalThis.crypto) {
+    console.log("Skipped: this example needs the Web Crypto global (Node 20 or newer).");
+    return;
+  }
   const connection = createOfflineConnection();
   const programId = new PublicKey(PROGRAM_ID[ICluster.Devnet]);
   const env = { connection, cluster: ICluster.Devnet, programId };
