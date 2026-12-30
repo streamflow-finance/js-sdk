@@ -23,10 +23,12 @@ jobs:
         run: pnpm format:check
       - name: 📦 Build packages
         run: pnpm build
+      - name: 🔍 Lint
+        run: pnpm lint
       - name: 🧪 Run Tests
         run: pnpm test
-      - name: Lint Types
-        run: pnpm tsc:lint
+      - name: Typecheck
+        run: pnpm typecheck
       - name: 🔍 Validate Packages
         run: pnpm validate-packages
       - name: 📝 Validate Examples

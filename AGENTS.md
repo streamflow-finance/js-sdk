@@ -20,25 +20,17 @@ pnpm + Lerna monorepo publishing Solana protocol SDKs (`@streamflow/*`): TypeScr
 - `docs/`: committed TypeDoc output for GitHub Pages (`.github/workflows/docs.yml`); `packages/docs/` is the Fumadocs site deployed to Cloudflare.
 - Build: `tsup.config.base.ts` plus each package's tsup config.
 
-## Commands that mislead
-
-Scripts live in `package.json` (root and each package); this section only notes what they hide:
-
-- `pnpm lint` fixes in place and runs on pre-commit (`.husky/pre-commit`) after `lint-staged` (`prettier --write`, config in root `package.json`), not in CI — check `git status` after committing.
-- `pnpm test` uses `--passWithNoTests`, so a package with no tests still passes; `packages/launchpad` has none.
-- `pnpm tsc:lint` is a type check, not a lint.
-- `watch:build-pack` calls `scripts/watch-build-pack.cjs`, which does not exist.
-- One package or spec: `pnpm --filter @streamflow/<pkg> test <spec-path>`.
-
 ## Verifying a change
 
 | Change | Verify |
 |---|---|
-| Code in one package | `pnpm --filter @streamflow/<pkg> tsc:lint`, the targeted spec, `pnpm --filter @streamflow/<pkg> lint` (review its diff) |
+| Code in one package | `pnpm --filter @streamflow/<pkg> typecheck`, the targeted spec, `pnpm --filter @streamflow/<pkg> lint` |
 | Tests only | the targeted spec |
 | Docs only | nothing to run for `*.md` (prettier-ignored); `.mdx` under `packages/docs/content/` is checked by `pnpm format:check` in CI |
 | Public API, any `package.json` `exports`, anything under `packages/<pkg>/solana/descriptor/` | also `pnpm validate-packages` and `pnpm examples` |
-| Before handoff | the `run:` steps of `.github/workflows/version-tests.yml`, in order — that is the CI, and it has no ESLint |
+| Before handoff | the `run:` steps of `.github/workflows/version-tests.yml`, in order — that is the CI |
+
+One package or spec: `pnpm --filter @streamflow/<pkg> test <spec-path>`.
 
 Name what you ran; report any command you could not run.
 
