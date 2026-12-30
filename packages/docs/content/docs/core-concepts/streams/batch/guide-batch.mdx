@@ -33,6 +33,7 @@ const result = await createLockBatch(
   {
     tokenId: "TokenMintAddress...",
     unlockDate: Math.floor(Date.now() / 1000) + 86400, // 24 hours
+    // amounts are in the mint's base units (divide by 10^decimals for the token amount)
     recipients: [
       { recipient: "Wallet1Address...", amount: new BN(2), name: "Lock - Alice" },
       { recipient: "Wallet2Address...", amount: new BN(2), name: "Lock - Bob" },
@@ -86,7 +87,7 @@ for (const batch of result.creationBatches) {
 ```ts
 import { createVestingBatch } from "@streamflow/stream/solana/api";
 
-const start = Math.floor(Date.now() / 1000) + 10;
+const start = Math.floor(Date.now() / 1000) + 10; // 10 seconds from now
 
 const result = await createVestingBatch(
   {
@@ -167,8 +168,9 @@ const client = new SolanaStreamClient({
 const secret = JSON.parse(fs.readFileSync(process.env.KEYPAIR_PATH!, "utf-8"));
 const invoker = Keypair.fromSecretKey(Uint8Array.from(secret));
 
-const unlockDate = Math.floor(Date.now() / 1000) + 86400;
+const unlockDate = Math.floor(Date.now() / 1000) + 86400; // 24 hours
 
+// amounts are in the mint's base units (divide by 10^decimals for the token amount)
 const recipients = [
   { address: "Wallet1Address...", amount: new BN(2), name: "Lock - Alice" },
   { address: "Wallet2Address...", amount: new BN(2), name: "Lock - Bob" },
@@ -199,18 +201,18 @@ for (const r of recipients) {
 ```ts
 import { buildVestingParams } from "@streamflow/stream/solana/api";
 
-const start = Math.floor(Date.now() / 1000) + 10;
+const start = Math.floor(Date.now() / 1000) + 10; // 10 seconds from now
 
 const recipients = [
   {
     address: "Wallet1Address...",
-    amount: new BN(3_650_000_000),
+    amount: new BN(3_650_000_000), // 3650 tokens at 6 decimals
     name: "Vest - Alice",
   },
   {
     address: "Wallet2Address...",
-    amount: new BN(7_300_000_000),
-    cliffAmount: new BN(730_000_000),
+    amount: new BN(7_300_000_000), // 7300 tokens at 6 decimals
+    cliffAmount: new BN(730_000_000), // 730 tokens at 6 decimals, 10% upfront
     name: "Vest - Bob",
   },
 ];
@@ -223,7 +225,7 @@ for (const r of recipients) {
       tokenId: "TokenMintAddress...",
       amount: r.amount,
       start,
-      period: 86400,
+      period: 86400, // 1 day, in seconds
       duration: 365 * 86400,
       cliffAmount: r.cliffAmount,
       name: r.name,

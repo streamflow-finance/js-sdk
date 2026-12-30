@@ -1,0 +1,272 @@
+---
+title: "Guide: Create an Airdrop"
+description: Create and fund a Merkle airdrop distributor, then verify it on-chain with the composable API or SolanaDistributorClient.
+---
+
+import { Callout } from "fumadocs-ui/components/callout";
+import { Step, Steps } from "fumadocs-ui/components/steps";
+import { Tab, Tabs } from "fumadocs-ui/components/tabs";
+
+Create and fund a Merkle airdrop distributor, then confirm it on-chain with `@streamflow/distributor`. The composable path returns instructions for your wallet and never sends; the SDK does not compute the tree, so call the API or supply your own root and proofs.
+
+<Tabs items={["Composable API", "SolanaDistributorClient"]}>
+<Tab value="Composable API">
+
+The composable API stops at instructions: it has no `buildTransaction`, `sign`, or `execute` helpers, so you build, sign, and send with web3.js.
+
+<Steps>
+<Step>
+
+### Set up the client and recipients
+
+Set up the connection, invoker, env, client, and recipients; build the CSV with `buildRecipientsCsv`.
+
+```ts
+import { Connection, Keypair, TransactionMessage, VersionedTransaction } from "@solana/web3.js";
+import { ICluster } from "@streamflow/common";
+import {
+  buildRecipientsCsv,
+  createAirdrop,
+  createAirdropTree,
+  createClientFromEnv,
+  type IAirdropTreeRecipient,
+} from "@streamflow/distributor/solana/api";
+
+const connection = new Connection("https://api.devnet.solana.com", "confirmed");
+const invoker = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(process.env.KEYPAIR!)));
+const env = {
+  connection,
+  cluster: ICluster.Devnet,
+  programId: "MErKy6nZVoVAkryxAejJz2juifQ4ArgLgHmaJCQkU7N",
+};
+const client = createClientFromEnv(env);
+
+// amounts are in the mint's base units (divide by 10^decimals for the token amount)
+const recipients: IAirdropTreeRecipient[] = [
+  { pubkey: "RecipientWalletAddress...", amountUnlocked: 0, amountLocked: 1_500_000, category: "Staker" },
+];
+const csv: Blob = buildRecipientsCsv(recipients);
+```
+
+</Step>
+<Step>
+
+### Create the Merkle tree
+
+`createAirdropTree` posts the recipients and returns the tree; it sends `apiKey` in the `x-api-key` header.
+
+```ts
+const tree = await createAirdropTree(
+  {
+    recipients,
+    name: "Community Airdrop",
+    mint: "TokenMintAddress...",
+    apiKey: process.env.STREAMFLOW_API_KEY!,
+  },
+  { apiUrl: "https://api-public.streamflow.finance" },
+);
+```
+
+</Step>
+<Step>
+
+### Create the distributor on-chain
+
+`createAirdrop` returns `CreateAirdropInstructionResult` (`instructions` and `distributorPublicKey`) and never sends. Equal timestamps make it instant with `unlockPeriod: 1`; otherwise vested.
+
+```ts
+const { instructions, distributorPublicKey } = await createAirdrop(
+  {
+    tree,
+    unlockPeriod: 86_400, // 1 day, in seconds
+    startVestingTs: 1_735_689_600, // 2025-01-01 00:00 UTC (unix seconds)
+    endVestingTs: 1_767_225_600, // 2026-01-01 00:00 UTC (unix seconds)
+    clawbackStartTs: 1_767_225_600, // 2026-01-01 00:00 UTC (unix seconds)
+    claimsClosableByAdmin: true,
+    claimsClosableByClaimant: false,
+    claimsLimit: 1,
+  },
+  invoker,
+  env,
+);
+```
+
+</Step>
+<Step>
+
+### Sign and send the instructions
+
+The distributor API has no `buildTransaction` helper; assemble, sign, and send with web3.js.
+
+```ts
+const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
+const messageV0 = new TransactionMessage({
+  payerKey: invoker.publicKey,
+  recentBlockhash: blockhash,
+  instructions,
+}).compileToV0Message();
+const transaction = new VersionedTransaction(messageV0);
+transaction.sign([invoker]);
+const signature = await connection.sendTransaction(transaction);
+await connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, "confirmed");
+```
+
+</Step>
+<Step>
+
+### Verify the distributor
+
+Fetch the account with `client.getDistributors`, or open the address in [Solana Explorer](https://explorer.solana.com/) with the matching cluster. Use `distributorPublicKey.toBase58()` or `metadataId`.
+
+```ts
+const [distributor] = await client.getDistributors({
+  ids: [distributorPublicKey.toBase58()],
+});
+
+console.log(distributor);
+```
+
+</Step>
+</Steps>
+
+</Tab>
+<Tab value="SolanaDistributorClient">
+
+`SolanaDistributorClient.create()` builds, signs, and submits the transaction in one call.
+
+<Steps>
+<Step>
+
+### Import and initialize
+
+Initialize the client and fetch the tree from the API.
+
+```ts
+import { Keypair } from "@solana/web3.js";
+import { ICluster } from "@streamflow/common";
+import { SolanaDistributorClient } from "@streamflow/distributor/solana";
+import {
+  buildCreateDistributorData,
+  createAirdropTree,
+  type IAirdropTreeRecipient,
+} from "@streamflow/distributor/solana/api";
+
+const invoker = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(process.env.KEYPAIR!)));
+
+const client = new SolanaDistributorClient({
+  clusterUrl: "https://api.devnet.solana.com",
+  cluster: ICluster.Devnet,
+  apiUrl: "https://api-public.streamflow.finance",
+});
+
+// amounts are in the mint's base units (divide by 10^decimals for the token amount)
+const recipients: IAirdropTreeRecipient[] = [
+  { pubkey: "RecipientWalletAddress...", amountUnlocked: 0, amountLocked: 1_500_000, category: "Staker" },
+];
+const tree = await createAirdropTree(
+  {
+    recipients,
+    name: "Community Airdrop",
+    mint: "TokenMintAddress...",
+    apiKey: process.env.STREAMFLOW_API_KEY!,
+  },
+  { apiUrl: "https://api-public.streamflow.finance" },
+);
+```
+
+</Step>
+<Step>
+
+### Create the airdrop
+
+`SolanaDistributorClient.create(data, { invoker })` builds, signs, and sends the transaction. `buildCreateDistributorData(params)` converts `ICreateAirdropParams` into the `ICreateDistributorData` that `create` expects, deriving the schedule fields the same way as the composable path. `create` returns `{ ixs, txId, metadataId }`, where `metadataId` is the distributor address.
+
+```ts
+const data = buildCreateDistributorData({
+  tree,
+  unlockPeriod: 86_400, // 1 day, in seconds
+  startVestingTs: 1_735_689_600, // 2025-01-01 00:00 UTC (unix seconds)
+  endVestingTs: 1_767_225_600, // 2026-01-01 00:00 UTC (unix seconds)
+  clawbackStartTs: 1_767_225_600, // 2026-01-01 00:00 UTC (unix seconds)
+  claimsClosableByAdmin: true,
+  claimsClosableByClaimant: false,
+  claimsLimit: 1,
+});
+
+const { txId, metadataId } = await client.create(data, { invoker });
+
+console.log("Distributor ID:", metadataId);
+console.log("Transaction:", txId);
+```
+
+</Step>
+<Step>
+
+### Fine-grained control (optional)
+
+If you need to inspect, compose, or sign the transaction yourself, use `prepareCreateInstructions()`:
+
+```ts
+const { ixs, distributorPublicKey } = await client.prepareCreateInstructions(data, {
+  invoker: { publicKey: invoker.publicKey },
+});
+
+// ixs: TransactionInstruction[] - add to any transaction
+// distributorPublicKey: PublicKey - the distributor address (call .toBase58() to get the string)
+```
+
+</Step>
+</Steps>
+
+</Tab>
+</Tabs>
+
+## Why this path
+
+- Composable `createAirdrop` returns instructions and never sends, so you can inspect or compose them. There is no `buildTransaction` helper, so web3.js builds and sends.
+- Client `create` builds, signs, and sends in one call and supports `isNative: true`, but gives up manual control; `buildCreateDistributorData` derives `ICreateDistributorData` from `ICreateAirdropParams`.
+
+## Limits and trade-offs
+
+- `createAirdrop` has no `isNative` option, so it does not create a wrapped SOL account; for native SOL use client `create` with `isNative: true`.
+- The SDK does not add the 0.19% treasury row; add it to recipients before calling the API (Streamflow's public airdrop doc).
+- The API tree needs `x-api-key`, and the mint and signer must match the API.
+
+## What the recipients CSV needs
+
+`buildRecipientsCsv(recipients)` takes `IAirdropTreeRecipient[]` and returns a `text/csv` `Blob` with the header `pubkey,amount_unlocked,amount_locked,category`. Each recipient has `pubkey`, `amountUnlocked`, `amountLocked`, and an optional `category`; a recipient without `category` is written as `Staker`.
+
+Amounts are in raw base units, not UI units. Account for the mint decimals: for a mint with 6 decimals, 1.5 tokens is `1500000` (Streamflow's public airdrop doc).
+
+## What the tree API sends and returns
+
+`createAirdropTree(params, env)` posts the recipients to `/v2/api/airdrops/` and returns `ICreateAirdropTreeResult`: `merkleRoot`, `maxNumNodes`, `maxTotalClaim`, `address`, `mint`, and `version`.
+
+`ICreateAirdropTreeParams` has `recipients`, `name`, `mint`, and `apiKey`. `AirdropApiEnv` has two optional fields: `apiUrl` (defaults to `https://api-public.streamflow.finance`) and `fetchImpl` (defaults to global `fetch`).
+
+The request is multipart form data with `file`, `name`, and `mint`, and it sends `apiKey` in the `x-api-key` header. Streamflow issues API keys manually: contact Streamflow with the wallet address of the account that will create the airdrop, and Streamflow binds the key to that wallet. The mint and the transaction signer must match what you provided to the API.
+
+<Callout type="info" title="Vested creation fee from Streamflow's public airdrop doc">
+  Each airdrop creation fee is usually paid from the vested amount. Add the Streamflow treasury address
+  `5SEpbdjFK5FxwTvfsGMXVQTD2v4M2c5tyRTxhdsPkgDw` to the CSV as a recipient row and set its `amount_unlocked` and
+  `amount_locked` to 0.19% of the sum of each column. For example, if the sum of `amount_unlocked` is `1_000_000_000`
+  and the sum of `amount_locked` is `2_000_000`, add the row
+  `5SEpbdjFK5FxwTvfsGMXVQTD2v4M2c5tyRTxhdsPkgDw,1900000,3800,Staker`. The SDK does not add this row for you.
+</Callout>
+
+## Composable fields, schedules, and env
+
+`createAirdrop(params, invoker, env)` returns `{ instructions, distributorPublicKey }` and never sends a transaction. `ICreateAirdropParams` has these fields:
+
+- `tree`: `ICreateAirdropTreeResult` from `createAirdropTree`
+- `unlockPeriod`: number, unlock period in seconds
+- `startVestingTs`: number, timestamp when the airdrop starts
+- `endVestingTs`: number, timestamp when the airdrop ends
+- `clawbackStartTs`: number, timestamp after which the airdrop can be clawed back to the sender address
+- `claimsClosableByAdmin`: boolean, whether individual claims can be closed by the sender
+- `claimsClosableByClaimant`: optional boolean, whether the recipient can close their own claim
+- `claimsLimit`: optional number, how many times a recipient can claim (`0` or `null` for no limit)
+
+`buildAirdropSchedule` returns an `AirdropSchedule`: `{ kind: "instant", startVestingTs }` when `endVestingTs` equals `startVestingTs`, otherwise `{ kind: "vested", unlockPeriod, startVestingTs, endVestingTs }`. For the instant schedule, `resolveVestingParams` sets `unlockPeriod` to `1` and sets `endVestingTs` to `startVestingTs`; for the vested schedule it passes the three fields through. `createAirdrop` returns `CreateAirdropInstructionResult` for both schedules: `instructions` and `distributorPublicKey`, the distributor address.
+
+`Env` takes either `connection` or `rpcUrl`. Optional fields are `cluster` (defaults to `ICluster.Mainnet` when the helper creates the client), `programId` (`PublicKey | string`, defaults to `DISTRIBUTOR_PROGRAM_ID[cluster]`), `commitment` (defaults to `"confirmed"`), `apiUrl` (defaults to `https://api-public.streamflow.finance`), `apiKey`, `fetchImpl`, and `client`. A given `client` takes precedence over `connection` and `rpcUrl`. Because `createAirdrop` returns raw instructions, you can inspect or compose them or sign with a custom fee payer or wallet adapter.

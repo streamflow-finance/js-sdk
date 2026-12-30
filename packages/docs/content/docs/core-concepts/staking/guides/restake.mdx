@@ -1,0 +1,296 @@
+---
+title: "Guide: Restake"
+description: Unstake principal and claimable rewards, then stake the combined amount, using the composable API or SolanaStakingClient.
+---
+
+import { Step, Steps } from "fumadocs-ui/components/steps";
+import { Tab, Tabs } from "fumadocs-ui/components/tabs";
+
+Unstake the principal, claim pending rewards, and stake the combined amount. To close the old entry, pass `shouldClose: true`, let the new `stake` call pick a free nonce, and send the instruction sets in order.
+
+<Tabs items={["Composable API", "SolanaStakingClient"]}>
+<Tab value="Composable API">
+
+The three code blocks form one complete TypeScript script.
+
+<Steps>
+<Step>
+
+### Phase 1 - Get instructions
+
+`unstake` identifies the old stake entry with `stakePool`, `stakePoolMint`, and `nonce`. `shouldClose` defaults to `false`; `true` closes the entry and returns its rent.
+
+When `rewardAmount` is greater than `0`, call `claimRewards` with `depositNonce` set to the old nonce and a fixed reward pool. `stake` uses `principalAmount + rewardAmount` and omits `nonce`, so it picks the first free stake entry nonce for the pool and authority.
+
+```ts
+import {
+  Connection,
+  Keypair,
+  TransactionMessage,
+  VersionedTransaction,
+  type TransactionInstruction,
+} from "@solana/web3.js";
+import BN from "bn.js";
+
+import { ICluster } from "@streamflow/common";
+import { claimRewards, stake, unstake } from "@streamflow/staking/solana/api";
+
+const connection = new Connection("https://api.devnet.solana.com", "confirmed");
+const invoker = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(process.env.KEYPAIR!)));
+const env = { connection, cluster: ICluster.Devnet };
+
+const stakePool = "StakePoolAddress...";
+const stakePoolMint = "StakePoolMintAddress...";
+const stakeEntryNonce = 0;
+const rewardMint = "RewardMintAddress...";
+const rewardPoolNonce = 0;
+const duration = new BN(30 * 86_400); // 30 days, in seconds
+// amounts are in the mint's base units (divide by 10^decimals for the token amount)
+const principalAmount = new BN(1_000_000);
+const rewardAmount = new BN(50_000);
+const totalAmount = principalAmount.add(rewardAmount);
+
+const { instructions: unstakeInstructions } = await unstake(
+  { stakePool, stakePoolMint, nonce: stakeEntryNonce, shouldClose: true },
+  invoker,
+  env,
+);
+
+let claimInstructions: TransactionInstruction[] = [];
+if (rewardAmount.gtn(0)) {
+  const { instructions } = await claimRewards(
+    {
+      stakePool,
+      stakePoolMint,
+      depositNonce: stakeEntryNonce,
+      rewardPools: [{ mint: rewardMint, nonce: rewardPoolNonce, rewardPoolType: "fixed" }],
+    },
+    invoker,
+    env,
+  );
+  claimInstructions = instructions;
+}
+
+const { instructions: stakeInstructions } = await stake(
+  {
+    stakePool,
+    stakePoolMint,
+    amount: totalAmount,
+    duration,
+  },
+  invoker,
+  env,
+);
+```
+
+</Step>
+<Step>
+
+### Phase 2 - Build transaction
+
+Build each instruction set into its own versioned transaction, in order, with the current blockhash and the invoker as fee payer.
+
+```ts
+interface BuiltTransaction {
+  transaction: VersionedTransaction;
+  blockhash: string;
+  lastValidBlockHeight: number;
+}
+
+async function buildTransaction(instructions: TransactionInstruction[]): Promise<BuiltTransaction> {
+  const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
+  const messageV0 = new TransactionMessage({
+    payerKey: invoker.publicKey,
+    recentBlockhash: blockhash,
+    instructions,
+  }).compileToV0Message();
+
+  return {
+    transaction: new VersionedTransaction(messageV0),
+    blockhash,
+    lastValidBlockHeight,
+  };
+}
+
+const instructionSets: TransactionInstruction[][] = [unstakeInstructions];
+if (claimInstructions.length > 0) {
+  instructionSets.push(claimInstructions);
+}
+instructionSets.push(stakeInstructions);
+
+const builtTransactions: BuiltTransaction[] = [];
+for (const instructions of instructionSets) {
+  builtTransactions.push(await buildTransaction(instructions));
+}
+```
+
+</Step>
+<Step>
+
+### Phase 3 - Sign and execute
+
+Sign and send each transaction in order, so the unstake and claim complete before the new stake runs.
+
+```ts
+async function signAndExecute(built: BuiltTransaction): Promise<string> {
+  built.transaction.sign([invoker]);
+  const signature = await connection.sendTransaction(built.transaction);
+  await connection.confirmTransaction(
+    { signature, blockhash: built.blockhash, lastValidBlockHeight: built.lastValidBlockHeight },
+    "confirmed",
+  );
+  return signature;
+}
+
+for (const built of builtTransactions) {
+  console.log("Transaction:", await signAndExecute(built));
+}
+```
+
+</Step>
+</Steps>
+
+</Tab>
+<Tab value="SolanaStakingClient">
+
+`SolanaStakingClient.unstake()`, `claimRewards()`, and `stake()` build, sign, and submit each transaction in one call.
+
+<Steps>
+<Step>
+
+### Import and initialize
+
+```ts
+import { Keypair } from "@solana/web3.js";
+import BN from "bn.js";
+
+import { ICluster } from "@streamflow/common";
+import { SolanaStakingClient } from "@streamflow/staking";
+
+const invoker = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(process.env.KEYPAIR!)));
+
+const stakingClient = new SolanaStakingClient({
+  clusterUrl: "https://api.devnet.solana.com",
+  cluster: ICluster.Devnet,
+});
+
+const stakePool = "StakePoolAddress...";
+const stakePoolMint = "StakePoolMintAddress...";
+const stakeEntryNonce = 0;
+const rewardMint = "RewardMintAddress...";
+const rewardPoolNonce = 0;
+const duration = new BN(30 * 86_400); // 30 days, in seconds
+// amounts are in the mint's base units (divide by 10^decimals for the token amount)
+const principalAmount = new BN(1_000_000);
+const rewardAmount = new BN(50_000);
+const totalAmount = principalAmount.add(rewardAmount);
+```
+
+</Step>
+<Step>
+
+### Restake
+
+Send `unstake` with `shouldClose: true` first. If `rewardAmount` is greater than `0`, claim rewards, then stake the combined amount. `stake` requires an explicit `nonce`: reuse the old entry nonce after `shouldClose` closes it, or pass another free nonce.
+
+```ts
+const { txId: unstakeTxId } = await stakingClient.unstake(
+  { stakePool, stakePoolMint, nonce: stakeEntryNonce, shouldClose: true },
+  { invoker },
+);
+
+let claimTxId: string | undefined;
+if (rewardAmount.gtn(0)) {
+  const { txId } = await stakingClient.claimRewards(
+    {
+      stakePool,
+      stakePoolMint,
+      depositNonce: stakeEntryNonce,
+      rewardPoolNonce,
+      rewardMint,
+      rewardPoolType: "fixed",
+    },
+    { invoker },
+  );
+  claimTxId = txId;
+}
+
+const { txId: stakeTxId } = await stakingClient.stake(
+  {
+    stakePool,
+    stakePoolMint,
+    nonce: stakeEntryNonce,
+    amount: totalAmount,
+    duration,
+  },
+  { invoker },
+);
+
+console.log("Unstake transaction:", unstakeTxId);
+console.log("Claim transaction:", claimTxId);
+console.log("Stake transaction:", stakeTxId);
+```
+
+</Step>
+<Step>
+
+### Fine-grained control (optional)
+
+`prepareUnstakeInstructions`, `prepareClaimRewardsInstructions`, and `prepareStakeInstructions` each return `{ ixs }`.
+
+```ts
+import type { TransactionInstruction } from "@solana/web3.js";
+
+const { ixs: unstakeInstructions } = await stakingClient.prepareUnstakeInstructions(
+  { stakePool, stakePoolMint, nonce: stakeEntryNonce, shouldClose: true },
+  { invoker: { publicKey: invoker.publicKey } },
+);
+
+let claimInstructions: TransactionInstruction[] = [];
+if (rewardAmount.gtn(0)) {
+  const { ixs } = await stakingClient.prepareClaimRewardsInstructions(
+    {
+      stakePool,
+      stakePoolMint,
+      depositNonce: stakeEntryNonce,
+      rewardPoolNonce,
+      rewardMint,
+      rewardPoolType: "fixed",
+    },
+    { invoker: { publicKey: invoker.publicKey } },
+  );
+  claimInstructions = ixs;
+}
+
+const { ixs: stakeInstructions } = await stakingClient.prepareStakeInstructions(
+  {
+    stakePool,
+    stakePoolMint,
+    nonce: stakeEntryNonce,
+    amount: totalAmount,
+    duration,
+  },
+  { invoker: { publicKey: invoker.publicKey } },
+);
+
+// Each is TransactionInstruction[] - add to transactions in order
+```
+
+</Step>
+</Steps>
+
+</Tab>
+</Tabs>
+
+## What to watch
+
+- `claimRewards` uses a fixed reward pool reference here; keep `depositNonce` equal to the old stake entry nonce.
+- To close the old entry and return its rent, keep `shouldClose: true`; with `shouldClose: false`, close it later with `SolanaStakingClient.closeStakeEntry`.
+- These examples are unverified: they use placeholder amounts and addresses, and each instruction set uses its own blockhash. Simulate all three transactions on devnet before mainnet.
+
+## What's next
+
+- [Claim and stake](/docs/core-concepts/staking/guides/claim-and-stake) with the composable API or `SolanaStakingClient`
+- [Withdraw and stake](/docs/core-concepts/staking/guides/withdraw-and-stake) with the composable API or `SolanaStakingClient`
+- [Staking overview](/docs/core-concepts/staking)
+- [Staking API reference](/docs/api/staking)

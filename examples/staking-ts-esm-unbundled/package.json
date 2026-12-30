@@ -1,0 +1,21 @@
+{
+  "name": "staking-ts-esm-unbundled",
+  "version": "1.0.0",
+  "description": "Example of building staking instructions with the Streamflow composable API",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "validate-types": "tsc --noEmit",
+    "verify": "npm run build && node dist/index.js"
+  },
+  "dependencies": {
+    "@streamflow/common": "workspace:*",
+    "@streamflow/staking": "workspace:*",
+    "@solana/web3.js": "1.98.4",
+    "bn.js": "5.2.3"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3"
+  }
+}

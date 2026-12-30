@@ -12,7 +12,7 @@ A vesting stream releases tokens gradually over time according to a period-based
 | Type                                                           | Trigger                        | Composable API                        |
 | -------------------------------------------------------------- | ------------------------------ | ------------------------------------- |
 | [Time-based](/docs/core-concepts/streams/vesting/time-based)   | Clock-driven, period intervals | `createVesting`, `createVestingBatch` |
-| [Price-based](/docs/core-concepts/streams/vesting/price-based) | Oracle price thresholds        | `SolanaStreamClient` directly         |
+| [Price-based](/docs/core-concepts/streams/vesting/price-based) | Oracle price thresholds        | `createPriceVesting`                  |
 
 ## Key parameters
 

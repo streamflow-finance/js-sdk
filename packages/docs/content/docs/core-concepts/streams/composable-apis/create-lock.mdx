@@ -3,7 +3,66 @@ title: createLock / createLockBatch
 description: ICreateLockParams interface, auto-set fields, and batch lock creation.
 ---
 
-## `createLock`
+`createLock` creates one time-based token lock that releases the full amount at `unlockDate`; `createLockBatch` creates such locks for several recipients in one flow. Use them when every token should unlock at one date, and watch that `amount` must be at least 1 and the hardcoded lock flags cannot be overridden.
+
+## Create a lock
+
+1. Import `createLock`, `buildTransaction`, `sign`, and `execute` from `@streamflow/stream/solana/api`, and `ICluster` plus `pk` from `@streamflow/common`.
+2. Call `createLock(params, invoker, env)` with `recipient`, `tokenId`, `amount` in raw units, `unlockDate`, and `name`. It returns `{ instructions, signers, metadataPubKey }` and sends nothing.
+3. Build with `buildTransaction(result.instructions, { feePayer: invoker.publicKey }, env)`, sign with `[invoker, ...(result.signers ?? [])]`, then call `execute(built, env)`.
+
+```ts
+import { Connection, Keypair } from "@solana/web3.js";
+import BN from "bn.js";
+
+import { ICluster, pk } from "@streamflow/common";
+import { buildTransaction, createLock, execute, sign } from "@streamflow/stream/solana/api";
+
+const connection = new Connection("https://api.devnet.solana.com", "confirmed");
+const env = {
+  connection,
+  cluster: ICluster.Devnet,
+  programId: pk("HqDGZjaVRXJ9MGRQEw7qDc2rAr6iH1n1kAQdCZaCMfMZ"),
+};
+const invoker = Keypair.generate();
+
+const result = await createLock(
+  {
+    recipient: invoker.publicKey.toBase58(),
+    tokenId: "TokenMintAddress...",
+    // amounts are in the mint's base units (divide by 10^decimals for the token amount)
+    amount: new BN(2),
+    unlockDate: Math.floor(Date.now() / 1000) + 86_400, // 1 day from now
+    name: "Team Lock",
+  },
+  invoker,
+  { ...env, isNative: false },
+);
+
+const built = await buildTransaction(result.instructions, { feePayer: invoker.publicKey }, env);
+await sign(built.transaction, [invoker, ...(result.signers ?? [])]);
+const signature = await execute(built, env);
+
+console.log("Stream ID:", result.metadataPubKey!.toBase58());
+console.log("Transaction:", signature);
+```
+
+For several recipients, call `createLockBatch` with `recipients: [{ recipient, amount, name }]` and use the returned `setupInstructions` and `creationBatches` in the [batch flow](/docs/core-concepts/streams/batch).
+
+## Why this path
+
+- Calling `SolanaStreamClient.create` sends the transaction in the same call, so you cannot inspect the instructions, choose a separate fee payer, or collect multiple signatures before sending.
+- Using raw `create()` without `buildLockParams` means setting `period: 1`, `cliff: unlockDate`, `cliffAmount: amount`, `amountPerPeriod: new BN(1)`, and every lock flag by hand; wrong values break lock classification.
+
+## Price
+
+- Limits: `amount` must be at least 1, `cliff` equals `unlockDate`, `period` is 1, only `transferableByRecipient` is configurable, and `createLock` has no price-oracle fields.
+- Not covered: live fee rows, rent, and RPC costs.
+- Change the recommendation for several recipients (`createLockBatch`), gradual release (`createVesting`), or price-triggered release (`create()` with `ICreateAlignedStreamData`, see [Price-Based Locks](/docs/core-concepts/streams/locks/price-based)).
+
+## Technical reference
+
+### `createLock` signature
 
 ```ts
 async function createLock(
@@ -13,20 +72,22 @@ async function createLock(
 ): Promise<CreateInstructionResult>;
 ```
 
-### `ICreateLockParams`
+#### `ICreateLockParams`
 
-| Field                     | Type                  | Required | Description                       |
-| ------------------------- | --------------------- | -------- | --------------------------------- |
-| `recipient`               | `string`              | ✓        | Recipient wallet address          |
-| `tokenId`                 | `string`              | ✓        | Token mint address                |
-| `amount`                  | `BN`                  | ✓        | Total amount - must be `>= 1`     |
-| `unlockDate`              | `number`              | ✓        | Unix timestamp when tokens unlock |
-| `name`                    | `string`              | ✓        | Stream display name               |
-| `transferableByRecipient` | `boolean`             | -        | Defaults `false`                  |
-| `partner`                 | `string`              | -        | Custom fee oracle address         |
-| `tokenProgramId`          | `string \| PublicKey` | -        | For Token-2022 mints              |
+| Field                     | Type                  | Required | Description                                                      |
+| ------------------------- | --------------------- | -------- | ---------------------------------------------------------------- |
+| `recipient`               | `string`              | yes      | Recipient wallet address                                         |
+| `tokenId`                 | `string`              | yes      | Token mint address                                               |
+| `amount`                  | `BN`                  | yes      | Total amount - must be `>= 1`                                    |
+| `unlockDate`              | `number`              | yes      | Unix timestamp when tokens unlock                                |
+| `name`                    | `string`              | yes      | Stream display name                                              |
+| `transferableByRecipient` | `boolean`             | -        | Defaults `false`                                                 |
+| `partner`                 | `string`              | -        | Partner wallet address for the fee share; defaults to the sender |
+| `tokenProgramId`          | `string \| PublicKey` | -        | For Token-2022 mints                                             |
 
-### What `buildLockParams()` auto-sets
+`partner` is the wallet that receives the partner fee share and defaults to the sender when omitted. It does not select the fee rate row: the SDK sends the cluster's fee oracle account (`feeOracle`, from `FEE_ORACLE_PUBLIC_KEY[cluster]`) and reads fee rates from that account's rows. Each fee row has `pubkey`, `creation_fee`, `auto_claim_fee`, `token_fee_percent`, and `token_lock_token_fee_percent` fields. The raw `ICreateStreamData` type also has `partnerLink: { address: string; isSigner: boolean }`, the signer or PartnerLink PDA used for fee derivation, which `ICreateLockParams` does not expose.
+
+#### What `buildLockParams()` auto-sets
 
 These values are hardcoded and cannot be overridden via `ICreateLockParams`:
 
@@ -43,7 +104,14 @@ These values are hardcoded and cannot be overridden via `ICreateLockParams`:
 | `automaticWithdrawal`   | `false`        | Required for lock classification                      |
 | `withdrawalFrequency`   | `0`            | No auto-withdrawal; frequency is irrelevant for locks |
 
-## `createLockBatch`
+These defaults matter for classification: `isTokenLock()` returns `false` if any of `canTopup`, `automaticWithdrawal`,
+`cancelableBySender`, `cancelableByRecipient`, or `transferableBySender` is `true`, so the hardcoded `false` flags keep
+a lock eligible for `StreamType.Lock`. With all flags `false`, `cliffAmount >= depositedAmount - 1` and
+`end - cliff <= 1` classify it as a lock. See
+[Stream classification](/docs/core-concepts/streams/composable-apis#stream-classification) for the exact `isTokenLock()`,
+`isVesting()`, and `buildStreamType()` rules.
+
+### `createLockBatch` signature
 
 ```ts
 async function createLockBatch(
@@ -53,28 +121,28 @@ async function createLockBatch(
 ): Promise<BatchInstructionResult>;
 ```
 
-### `ICreateLockBatchParams`
+#### `ICreateLockBatchParams`
 
-| Field                     | Type                    | Required | Description               |
-| ------------------------- | ----------------------- | -------- | ------------------------- |
-| `recipients`              | `ILockBatchRecipient[]` | ✓        | Per-recipient config      |
-| `tokenId`                 | `string`                | ✓        | Token mint address        |
-| `unlockDate`              | `number`                | ✓        | Shared unlock timestamp   |
-| `transferableByRecipient` | `boolean`               | -        | Defaults `false` (shared) |
-| `partner`                 | `string`                | -        | Custom fee oracle         |
-| `tokenProgramId`          | `string \| PublicKey`   | -        | For Token-2022            |
+| Field                     | Type                    | Required | Description                              |
+| ------------------------- | ----------------------- | -------- | ---------------------------------------- |
+| `recipients`              | `ILockBatchRecipient[]` | yes      | Per-recipient config                     |
+| `tokenId`                 | `string`                | yes      | Token mint address                       |
+| `unlockDate`              | `number`                | yes      | Shared unlock timestamp                  |
+| `transferableByRecipient` | `boolean`               | -        | Defaults `false` (shared)                |
+| `partner`                 | `string`                | -        | Partner wallet address for the fee share |
+| `tokenProgramId`          | `string \| PublicKey`   | -        | For Token-2022                           |
 
-### `ILockBatchRecipient`
+#### `ILockBatchRecipient`
 
 | Field       | Type     | Required | Description             |
 | ----------- | -------- | -------- | ----------------------- |
-| `recipient` | `string` | ✓        | Wallet address          |
-| `amount`    | `BN`     | ✓        | Amount - must be `>= 1` |
-| `name`      | `string` | ✓        | Display name            |
+| `recipient` | `string` | yes      | Wallet address          |
+| `amount`    | `BN`     | yes      | Amount - must be `>= 1` |
+| `name`      | `string` | yes      | Display name            |
 
 Returns `BatchInstructionResult: { setupInstructions, creationBatches }`. See [Batch Creation](/docs/core-concepts/streams/batch) for the execution pattern.
 
-## Builder variants
+### Builder variants
 
 Use these to get the raw `ICreateLinearStreamData` / `ICreateMultipleLinearStreamData` without executing:
 

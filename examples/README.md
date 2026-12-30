@@ -113,4 +113,15 @@ pnpm examples:verify
 pnpm examples
 ```
 
-These commands should be run from the root directory of the repository. Note that the examples depend on the packages in the `packages/` directory, so you need to build those packages before running the examples. The `pnpm examples` command handles this automatically by building the packages first. 
+These commands should be run from the root directory of the repository. Note that the examples depend on the packages in the `packages/` directory, so you need to build those packages before running the examples. The `pnpm examples` command handles this automatically by building the packages first.
+
+## Use-case examples
+
+Four standalone apps show the composable instruction builders for common flows. Each app is TypeScript, ESM, and unbundled, like `ts-esm-unbundled`, and each one runs offline with an instance-level connection stub:
+
+- `lock-ts-esm-unbundled`: builds a token lock with `buildLockParams` and `createLock`, signs the transaction with the metadata keypair, and shows the PDA metadata variant with `create` and `deriveStreamMetadataPDA`.
+- `airdrop-create-ts-esm-unbundled`: builds airdrop CSV, schedules, distributor data, and creation instructions with `createAirdrop` for instant and vested schedules.
+- `airdrop-claim-ts-esm-unbundled`: builds claim instructions with `claimAirdrop` and an explicit proof against an encoded distributor account fixture.
+- `staking-ts-esm-unbundled`: builds staking instructions with `unstake`, `requestUnstake`, `clawbackRewards`, `createFundedStakePool`, `stake`, and `claimRewards`.
+
+Each app has its own `README.md` with run commands. Set `RPC_URL` to point an app at a live cluster manually; `pnpm examples` never sets it.

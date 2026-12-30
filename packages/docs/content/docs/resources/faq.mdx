@@ -5,6 +5,10 @@ description: Common questions about locks, vesting, and the Streamflow JS SDK.
 
 import { Accordions, Accordion } from "fumadocs-ui/components/accordion";
 
+This FAQ answers common questions about Streamflow locks, vesting, stream classification, client paths, and transaction signing. Use it to check one behavior quickly before following the linked guides; the answers below are reference material, not a step-by-step flow.
+
+## Reference answers
+
 <Accordions>
   <Accordion title="What's the difference between a Lock and Vesting?">
     A **Lock** releases all tokens at once at a specific date (`unlockDate`). A **Vesting** stream releases tokens gradually over time, period by period.
@@ -102,7 +106,7 @@ import { Accordions, Accordion } from "fumadocs-ui/components/accordion";
 
     Use **SolanaStreamClient** directly when:
     - You're building a backend service or script and want one-call simplicity
-    - You need price-based locks or vesting (composable wrappers only support time-based)
+    - You need price-based locks (`createPriceLock` is exported but its built params are rejected by the aligned program); price-based vesting is composable with `start: 0`
     - You need `getOne()` / `get()` to query stream state
     - You need `getFees()` to fetch current fee rates
 

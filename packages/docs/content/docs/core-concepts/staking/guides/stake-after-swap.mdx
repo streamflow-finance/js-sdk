@@ -1,0 +1,223 @@
+---
+title: "Guide: Stake After Swap"
+description: Stake the token balance a swap leaves in the wallet, using the composable API or SolanaStakingClient.
+---
+
+import { Step, Steps } from "fumadocs-ui/components/steps";
+import { Tab, Tabs } from "fumadocs-ui/components/tabs";
+
+Use this flow after a swap confirms to stake the token balance left in the wallet. The swap happens outside the SDK; if the token balance is zero or less, stop.
+
+## Check the balance first
+
+After the swap, read the token account balance for the stake token; if the balance is 0 or less, stop. Both paths use the same read.
+
+```ts
+import {
+  Connection,
+  Keypair,
+  PublicKey,
+  TransactionMessage,
+  VersionedTransaction,
+  type TransactionInstruction,
+} from "@solana/web3.js";
+import { getAssociatedTokenAddressSync } from "@solana/spl-token";
+import BN from "bn.js";
+
+import { ICluster } from "@streamflow/common";
+
+const connection = new Connection("https://api.devnet.solana.com", "confirmed");
+const invoker = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(process.env.KEYPAIR!)));
+const env = { connection, cluster: ICluster.Devnet };
+
+const stakePool = "StakePoolAddress...";
+const stakePoolMint = "StakePoolMintAddress...";
+const rewardMint = "RewardMintAddress...";
+const rewardPoolNonce = 0;
+const duration = new BN(30 * 86_400); // 30 days, in seconds
+
+const stakePoolMintPk = new PublicKey(stakePoolMint);
+const tokenAccount = getAssociatedTokenAddressSync(stakePoolMintPk, invoker.publicKey);
+const tokenAccountInfo = await connection.getAccountInfo(tokenAccount);
+if (!tokenAccountInfo) {
+  throw new Error("Token account does not exist");
+}
+
+const { value } = await connection.getTokenAccountBalance(tokenAccount);
+const tokenBalance = new BN(value.amount);
+if (tokenBalance.lten(0)) {
+  throw new Error("Token balance is zero");
+}
+```
+
+<Tabs items={["Composable API", "SolanaStakingClient"]}>
+<Tab value="Composable API">
+
+The three code blocks form one complete TypeScript script together with the balance check.
+
+<Steps>
+<Step>
+
+### Phase 1 - Get instructions
+
+To stake the full balance and create the reward entry, pass `stake` a dynamic `rewardPools` entry; `duration` and `rewardPoolNonce` come from your pool.
+
+In the composable API, `governor` and `vote` are fields on `ClaimRewardPoolRef` for `claimRewards`, not on `RewardPoolRef` for `stake`.
+
+```ts
+import { stake } from "@streamflow/staking/solana/api";
+
+const { instructions: stakeInstructions } = await stake(
+  {
+    stakePool,
+    stakePoolMint,
+    amount: tokenBalance,
+    duration,
+    rewardPools: [{ mint: rewardMint, nonce: rewardPoolNonce, rewardPoolType: "dynamic" }],
+  },
+  invoker,
+  env,
+);
+```
+
+</Step>
+<Step>
+
+### Phase 2 - Build transaction
+
+Build the stake instructions into a versioned transaction with the current blockhash and the invoker as fee payer.
+
+```ts
+async function buildTransaction(
+  instructions: TransactionInstruction[],
+): Promise<{ transaction: VersionedTransaction; blockhash: string; lastValidBlockHeight: number }> {
+  const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
+  const messageV0 = new TransactionMessage({
+    payerKey: invoker.publicKey,
+    recentBlockhash: blockhash,
+    instructions,
+  }).compileToV0Message();
+
+  return {
+    transaction: new VersionedTransaction(messageV0),
+    blockhash,
+    lastValidBlockHeight,
+  };
+}
+
+const built = await buildTransaction(stakeInstructions);
+```
+
+</Step>
+<Step>
+
+### Phase 3 - Sign and execute
+
+Sign the transaction with the invoker and send it.
+
+```ts
+async function signAndExecute(built: {
+  transaction: VersionedTransaction;
+  blockhash: string;
+  lastValidBlockHeight: number;
+}): Promise<string> {
+  built.transaction.sign([invoker]);
+  const signature = await connection.sendTransaction(built.transaction);
+  await connection.confirmTransaction(
+    { signature, blockhash: built.blockhash, lastValidBlockHeight: built.lastValidBlockHeight },
+    "confirmed",
+  );
+  return signature;
+}
+
+console.log("Stake transaction:", await signAndExecute(built));
+```
+
+</Step>
+</Steps>
+
+</Tab>
+<Tab value="SolanaStakingClient">
+
+`SolanaStakingClient.stakeAndCreateEntries()` builds, signs, and submits the stake transaction in one call.
+
+<Steps>
+<Step>
+
+### Import and initialize
+
+```ts
+import { SolanaStakingClient } from "@streamflow/staking";
+
+const stakingClient = new SolanaStakingClient({
+  clusterUrl: "https://api.devnet.solana.com",
+  cluster: ICluster.Devnet,
+});
+
+const stakeEntryNonce = 0;
+```
+
+</Step>
+<Step>
+
+### Stake the balance
+
+`stakeAndCreateEntries` sends the stake transaction and creates the dynamic reward entry. Use `stake` for a stake-only one-call variant without `rewardPools`; the client calls do not create missing stake-pool or stake-mint ATAs.
+
+```ts
+const { txId } = await stakingClient.stakeAndCreateEntries(
+  {
+    stakePool,
+    stakePoolMint,
+    nonce: stakeEntryNonce,
+    amount: tokenBalance,
+    duration,
+    rewardPools: [{ mint: rewardMint, nonce: rewardPoolNonce, rewardPoolType: "dynamic" }],
+  },
+  { invoker },
+);
+
+console.log("Stake transaction:", txId);
+```
+
+</Step>
+<Step>
+
+### Fine-grained control (optional)
+
+`prepareStakeAndCreateEntriesInstructions` returns `{ ixs }`.
+
+```ts
+const { ixs } = await stakingClient.prepareStakeAndCreateEntriesInstructions(
+  {
+    stakePool,
+    stakePoolMint,
+    nonce: stakeEntryNonce,
+    amount: tokenBalance,
+    duration,
+    rewardPools: [{ mint: rewardMint, nonce: rewardPoolNonce, rewardPoolType: "dynamic" }],
+  },
+  { invoker: { publicKey: invoker.publicKey } },
+);
+
+// ixs: TransactionInstruction[] - add to any transaction
+```
+
+</Step>
+</Steps>
+
+</Tab>
+</Tabs>
+
+## What to watch
+
+- The balance lookup uses the default SPL Associated Token Account for `stakePoolMint` and the invoker; for a Token-2022 mint, use that token program for both the lookup and the `stake` call.
+- `governor` and `vote` are not fields on `RewardPoolRef` for `stake`; use them on `ClaimRewardPoolRef` when claiming dynamic rewards.
+- These examples are unverified: they use placeholder addresses and a placeholder balance read, and the guide sends no transaction. The swap itself is outside the SDK.
+
+## What's next
+
+- [Claim and stake](/docs/core-concepts/staking/guides/claim-and-stake) with the composable API or `SolanaStakingClient`
+- [Restake](/docs/core-concepts/staking/guides/restake) with the composable API or `SolanaStakingClient`
+- [Staking overview](/docs/core-concepts/staking)
+- [Staking API reference](/docs/api/staking)

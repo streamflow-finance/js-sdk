@@ -5,16 +5,88 @@ description: Oracle-driven unlock conditions - tokens release when a price targe
 
 import { Callout } from "fumadocs-ui/components/callout";
 
-A price-based lock releases all tokens when an oracle reports that the token price has reached a specified threshold (`maxPrice`). Instead of a time-based `unlockDate`, the protocol polls an on-chain oracle continuously.
+A price-based lock releases all tokens when an oracle reports that the token price has reached `maxPrice`, polling the oracle continuously instead of using `unlockDate`. Use `create()` with `ICreateAlignedStreamData` (or `SolanaStreamClient`) with `cliff: 0`, `cliffAmount: 0`, and `period` at least `30`; `createPriceLock` builds data the aligned program rejects.
 
-<Callout type="info">
-  Price-based locks require `SolanaStreamClient` directly. The `createLock` and `createLockBatch` composable wrappers
-  only support time-based locks.
-</Callout>
+## Create a price-based lock
 
-## How it works
+1. Build `ICreateAlignedStreamData` with `start` as the unlock date, `cliff: 0`, `cliffAmount: new BN(0)`, `period` at least `30`, `amountPerPeriod` equal to `amount`, lock flags `false`, and price fields from `buildPriceLockParams`.
+2. Call `create(params, invoker, env)` with the stream `Env` plus optional `isNative`; it returns a `CreateInstructionResult` without sending.
+3. Build with `buildTransaction(result.instructions, { feePayer: invoker.publicKey }, env)`, sign with `[invoker, ...(result.signers ?? [])]`, then call `execute(built, env)`.
 
-The protocol classifies a stream as a price-based lock when these fields satisfy the `isDynamicLock()` criteria: `minPrice > 0`, `maxPrice - minPrice <= 1`, `minPercentage === 0`, and `maxPercentage === 100`. You must set all of them explicitly - the SDK does not default any of them.
+```ts title="create-price-lock-aligned.ts"
+import fs from "node:fs";
+import { Connection, Keypair } from "@solana/web3.js";
+import BN from "bn.js";
+
+import { ICluster, pk } from "@streamflow/common";
+import { buildTransaction, create, execute, sign } from "@streamflow/stream/solana/api";
+
+const connection = new Connection("https://api.mainnet-beta.solana.com", "confirmed");
+const env = {
+  connection,
+  cluster: ICluster.Mainnet,
+  programId: pk("strmRqUCoQUgGUan5YhzUZa6KqdzwX5L6FpUxfmKg5m"),
+};
+
+const secret = JSON.parse(fs.readFileSync(process.env.KEYPAIR_PATH!, "utf-8"));
+const invoker = Keypair.fromSecretKey(Uint8Array.from(secret));
+
+const start = Math.floor(Date.now() / 1000);
+
+const result = await create(
+  {
+    recipient: "RecipientWalletAddress...",
+    tokenId: "TokenMintAddress...",
+    amount: new BN(1_000_000_000), // 1000 tokens at 6 decimals
+    start,
+    cliff: 0,
+    period: 30, // at least 30
+    cliffAmount: new BN(0),
+    amountPerPeriod: new BN(1_000_000_000), // 1000 tokens at 6 decimals
+    name: "Price Lock",
+    canTopup: false,
+    cancelableBySender: false,
+    cancelableByRecipient: false,
+    transferableBySender: false,
+    transferableByRecipient: false,
+    automaticWithdrawal: false,
+    withdrawalFrequency: 0,
+    maxPrice: 5,
+    minPrice: 4,
+    minPercentage: 0,
+    maxPercentage: 100,
+    oracleType: "pyth",
+    priceOracle: "H6ARHf6YXhGYeQfUzQNGk6rDNnLBQKrenN712K4AQJEG",
+  },
+  invoker,
+  { ...env, isNative: false },
+);
+
+const built = await buildTransaction(result.instructions, { feePayer: invoker.publicKey }, env);
+await sign(built.transaction, [invoker, ...(result.signers ?? [])]);
+const signature = await execute(built, env);
+
+console.log("Transaction:", signature);
+```
+
+## Why this path
+
+- `SolanaStreamClient.create` sends the transaction immediately; the `create()` path keeps build, sign, and execute separate so you can inspect, choose a fee payer, or collect multiple signatures.
+- `createPriceLock` and `buildPriceLockParams` alone fail on-chain because `buildLockParams` sets `cliff` to `unlockDate`, `cliffAmount` to `amount`, and `period` to `1`, which the aligned program rejects with `CliffNotSupported` and `PeriodTooShort`.
+
+## Price
+
+- Limits: `createPriceLock` is unusable on-chain as built; use `create()` with `ICreateAlignedStreamData`, `cliff: 0`, `cliffAmount: 0`, and `period` at least `30`. The aligned program also requires `expiryTime` greater than `start` and `floorPrice` below `minPrice`.
+- Not covered: live oracle prices, compute costs, RPC confirmation timing, and `tickSize`/`skipInitial` overrides, which cannot be overridden.
+- Change the recommendation when you need one-call execution without inspection: use `SolanaStreamClient.create` with the same aligned fields; `createPriceLock` remains rejected until the helper changes.
+
+## Technical reference
+
+Signatures and parameter types are in the [API reference](/docs/api/stream).
+
+### How price-based locks are classified
+
+The protocol classifies a stream as a price-based lock when these fields satisfy the `isDynamicLock()` criteria: `minPrice > 0`, `maxPrice - minPrice <= 1`, `minPercentage === 0`, and `maxPercentage === 100`. With `SolanaStreamClient.create` and `ICreateAlignedStreamData`, you must set all of them explicitly; the SDK does not default any of them. `buildPriceLockParams` derives `minPrice` from `maxPrice` and sets `minPercentage` to `0` and `maxPercentage` to `100`, but its built data is rejected on-chain (see below).
 
 | Parameter       | Required value              | Purpose                                               |
 | --------------- | --------------------------- | ----------------------------------------------------- |
@@ -27,34 +99,90 @@ The protocol classifies a stream as a price-based lock when these fields satisfy
 
 When the oracle reports `currentPrice >= maxPrice`, the entire amount becomes claimable.
 
-## Parameters
+### Composable API
 
-| Parameter                 | Type                                | Required | Description                                               |
-| ------------------------- | ----------------------------------- | -------- | --------------------------------------------------------- |
-| `recipient`               | `string`                            | ✓        | Recipient wallet address                                  |
-| `tokenId`                 | `string`                            | ✓        | Token mint address                                        |
-| `amount`                  | `BN`                                | ✓        | Amount to lock                                            |
-| `name`                    | `string`                            | ✓        | Display name                                              |
-| `start`                   | `number`                            | ✓        | Unix timestamp when the lock begins                       |
-| `cliff`                   | `number`                            | ✓        | Same as `start`                                           |
-| `cliffAmount`             | `BN`                                | ✓        | `BN(0)` - price-based locks don't support a cliff         |
-| `period`                  | `number`                            | ✓        | Seconds between releases                                  |
-| `amountPerPeriod`         | `BN`                                | ✓        | Full `amount`, released once the price target is hit      |
-| `maxPrice`                | `number`                            | ✓        | Price at which full unlock triggers (USD)                 |
-| `minPrice`                | `number`                            | ✓        | `maxPrice - 1`                                            |
-| `minPercentage`           | `number`                            | ✓        | `0`                                                       |
-| `maxPercentage`           | `number`                            | ✓        | `100`                                                     |
-| `canTopup`                | `boolean`                           | ✓        | `false` for a lock                                        |
-| `cancelableBySender`      | `boolean`                           | ✓        | `false` for a lock                                        |
-| `cancelableByRecipient`   | `boolean`                           | ✓        | `false` for a lock                                        |
-| `transferableBySender`    | `boolean`                           | ✓        | `false` for a lock                                        |
-| `transferableByRecipient` | `boolean`                           | ✓        | Whether the recipient can transfer the lock               |
-| `oracleType`              | `"pyth" \| "switchboard" \| "test"` | ✓        | On-chain oracle program - `"test"` for Streamflow oracles |
-| `priceOracle`             | `string`                            | ✓        | Oracle account public key for the token's price feed      |
-| `partner`                 | `string`                            | -        | Partner address for custom fee rates                      |
-| `tokenProgramId`          | `string`                            | -        | For Token-2022 mints                                      |
+<Callout type="warn">
+  `createPriceLock` is exported from `@streamflow/stream/solana/api`, but its built data is rejected on-chain. The JSDoc
+  on `createPriceLock` says: "The returned data sets cliff to unlockDate, cliffAmount to amount, and period to 1, which
+  the aligned program rejects with CliffNotSupported and PeriodTooShort. Pass ICreateAlignedStreamData to create with
+  cliff and cliffAmount 0 and period at least 30; tickSize and skipInitial cannot be overridden."
+  ([create-price-lock.ts:45-50](https://github.com/streamflow-finance/js-sdk/blob/master/packages/stream/solana/api/create-price-lock.ts#L45-L50)).
+  `buildPriceLockParams` only overrides the price fields
+  ([create-price-lock.ts:31-43](https://github.com/streamflow-finance/js-sdk/blob/master/packages/stream/solana/api/create-price-lock.ts#L31-L43)),
+  so these values reach the program. Pass `ICreateAlignedStreamData` to `create` with `cliff: 0`, `cliffAmount: 0`, and
+  `period` at least `30`, or use the client path. The v13.5.0 changelog also notes that the aligned-unlocks program
+  rejects any cliff with `CliffNotSupported`
+  ([changelog.mdx](https://github.com/streamflow-finance/js-sdk/blob/master/packages/docs/content/docs/resources/changelog.mdx)).
+</Callout>
 
-## Code example
+`createPriceLock` is exported from `@streamflow/stream/solana/api`, but its built data is rejected on-chain.
+`buildPriceLockParams` spreads `buildLockParams` (which sets `cliff` to `unlockDate`, `cliffAmount` to `amount`, and
+`period` to `1`) and then overrides the price fields. The aligned program rejects that data with `CliffNotSupported`
+and `PeriodTooShort`.
+
+`ICreatePriceLockParams` fields:
+
+| Field                     | Type                  | Required |
+| ------------------------- | --------------------- | -------- |
+| `recipient`               | `string`              | yes      |
+| `tokenId`                 | `string`              | yes      |
+| `amount`                  | `BN`                  | yes      |
+| `unlockDate`              | `number`              | yes      |
+| `name`                    | `string`              | yes      |
+| `oracleType`              | `OracleTypeName`      | yes      |
+| `priceOracle`             | `string \| PublicKey` | yes      |
+| `maxPrice`                | `BN`                  | yes      |
+| `floorPrice`              | `number`              | no       |
+| `expiryTime`              | `number`              | no       |
+| `transferableByRecipient` | `boolean`             | no       |
+| `partner`                 | `string`              | no       |
+| `tokenProgramId`          | `string \| PublicKey` | no       |
+
+`buildPriceLockParams` produces `ICreateAlignedStreamData` with these fields:
+
+- `minPrice` is `params.maxPrice.subn(1)`.
+- `maxPrice` is `params.maxPrice`.
+- `minPercentage` is `0`.
+- `maxPercentage` is `100`.
+- `oracleType` is `params.oracleType` and `priceOracle` is `params.priceOracle`.
+- `floorPrice` is `params.floorPrice ?? 0`.
+- When `expiryTime` is set, `expiryTime` is copied and `expiryPercentage` is set to `100`; otherwise both fields are
+  omitted.
+
+The working path is `create(params, invoker, env)` with `ICreateAlignedStreamData`.
+Set `cliff: 0`, `cliffAmount: new BN(0)`, `period` of at least `30`, `amountPerPeriod` equal to `amount`, `start` set to
+the unlock date, and the price fields from `buildPriceLockParams`. `tickSize` and `skipInitial` cannot be overridden.
+The aligned program requires `expiryTime` greater than `start` and `floorPrice` below `minPrice`.
+
+`env` is the stream `Env` plus optional `isNative`. The `Composable params` code block above shows the working
+`create()` call.
+
+### SolanaStreamClient parameters
+
+| Parameter                 | Type                                | Required | Description                                                      |
+| ------------------------- | ----------------------------------- | -------- | ---------------------------------------------------------------- |
+| `recipient`               | `string`                            | yes      | Recipient wallet address                                         |
+| `tokenId`                 | `string`                            | yes      | Token mint address                                               |
+| `amount`                  | `BN`                                | yes      | Amount to lock                                                   |
+| `name`                    | `string`                            | yes      | Display name                                                     |
+| `start`                   | `number`                            | yes      | Unix timestamp when the lock begins                              |
+| `cliff`                   | `number`                            | yes      | Same as `start`                                                  |
+| `cliffAmount`             | `BN`                                | yes      | `BN(0)` - price-based locks don't support a cliff                |
+| `period`                  | `number`                            | yes      | Seconds between releases                                         |
+| `amountPerPeriod`         | `BN`                                | yes      | Full `amount`, released once the price target is hit             |
+| `maxPrice`                | `number`                            | yes      | Price at which full unlock triggers (USD)                        |
+| `minPrice`                | `number`                            | yes      | `maxPrice - 1`                                                   |
+| `minPercentage`           | `number`                            | yes      | `0`                                                              |
+| `maxPercentage`           | `number`                            | yes      | `100`                                                            |
+| `canTopup`                | `boolean`                           | yes      | `false` for a lock                                               |
+| `cancelableBySender`      | `boolean`                           | yes      | `false` for a lock                                               |
+| `cancelableByRecipient`   | `boolean`                           | yes      | `false` for a lock                                               |
+| `transferableBySender`    | `boolean`                           | yes      | `false` for a lock                                               |
+| `transferableByRecipient` | `boolean`                           | yes      | Whether the recipient can transfer the lock                      |
+| `oracleType`              | `"pyth" \| "switchboard" \| "test"` | yes      | On-chain oracle program - `"test"` for Streamflow oracles        |
+| `priceOracle`             | `string`                            | yes      | Oracle account public key for the token's price feed             |
+| `partner`                 | `string`                            | -        | Partner wallet address for the fee share; defaults to the sender |
+| `tokenProgramId`          | `string`                            | -        | For Token-2022 mints                                             |
 
 ```ts title="create-price-lock.ts"
 import { SolanaStreamClient, ICluster } from "@streamflow/stream";
@@ -115,13 +243,15 @@ console.log("Price lock stream ID:", metadataId);
 console.log("Transaction:", txId);
 ```
 
+### Oracle feed account
+
 <Callout type="warn">
   `priceOracle` must be the specific oracle feed account for your token pair, not the oracle program ID. For Pyth, find
   the correct feed address at [pyth.network/price-feeds](https://pyth.network/price-feeds). For Switchboard, use
   [app.switchboard.xyz](https://app.switchboard.xyz).
 </Callout>
 
-## Querying a price-based lock
+### Querying a price-based lock
 
 After creation, use `client.getOne()` to read stream state. `stream.isAligned === true` indicates it's a price-based variant. Use the `isAligned()` type guard to access price-specific fields:
 

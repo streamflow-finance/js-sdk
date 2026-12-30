@@ -20,7 +20,8 @@ import { createLockBatch } from "@streamflow/stream/solana/api";
 const result = await createLockBatch(
   {
     tokenId: "TokenMintAddress...",
-    unlockDate: Math.floor(Date.now() / 1000) + 3600,
+    unlockDate: Math.floor(Date.now() / 1000) + 3600, // 1 hour from now
+    // amounts are in the mint's base units (divide by 10^decimals for the token amount)
     recipients: [
       { recipient: "Wallet1...", amount: new BN(1000), name: "Lock A" },
       { recipient: "Wallet2...", amount: new BN(2000), name: "Lock B" },
@@ -41,10 +42,11 @@ import { createVestingBatch } from "@streamflow/stream/solana/api";
 const result = await createVestingBatch(
   {
     tokenId: "TokenMintAddress...",
-    start: Math.floor(Date.now() / 1000) + 10,
+    start: Math.floor(Date.now() / 1000) + 10, // 10 seconds from now
     period: 86400, // daily
     duration: 365 * 86400, // 1 year
     cancelableBySender: true,
+    // amounts are in the mint's base units (divide by 10^decimals for the token amount)
     recipients: [
       { recipient: "Wallet1...", amount: new BN(365_000), name: "Vest A" },
       { recipient: "Wallet2...", amount: new BN(730_000), cliffAmount: new BN(100), name: "Vest B" },

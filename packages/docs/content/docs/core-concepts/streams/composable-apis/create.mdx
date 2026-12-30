@@ -41,10 +41,11 @@ const result = await create(
   {
     recipient: "RecipientWallet...",
     tokenId: "TokenMint...",
-    start: Math.floor(Date.now() / 1000) + 10,
-    period: 86400,
-    cliff: Math.floor(Date.now() / 1000) + 10,
+    start: Math.floor(Date.now() / 1000) + 10, // 10 seconds from now
+    period: 86400, // 1 day, in seconds
+    cliff: Math.floor(Date.now() / 1000) + 10, // 10 seconds from now
     cliffAmount: new BN(0),
+    // amounts are in the mint's base units (divide by 10^decimals for the token amount)
     amountPerPeriod: new BN(1_000_000),
     amount: new BN(365_000_000),
     name: "Custom Stream",

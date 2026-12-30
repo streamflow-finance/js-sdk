@@ -6,6 +6,10 @@ description: Recommended patterns for PublicKey normalization, token amounts, er
 import { Callout } from "fumadocs-ui/components/callout";
 import { Accordion, Accordions } from "fumadocs-ui/components/accordion";
 
+This page collects recommended patterns for handling PublicKeys, token amounts, signers, stream classification, compute limits, composable calls, and error handling in the SDK. Use it as a checklist before building or sending a transaction; each entry states the rule, a code example, and why it matters.
+
+## Reference answers
+
 <Accordions type="multiple" defaultValue={["pk", "bn", "signers", "cliff", "transfer", "wrappers", "errors"]}>
 
 <Accordion title="Use pk() for PublicKey normalization" value="pk">
@@ -30,11 +34,11 @@ Never scale token amounts manually. These utilities from `@streamflow/common` ha
 ```ts
 import { getBN, getNumberFromBN } from "@streamflow/common";
 
-// ✓ correct
-const amount = getBN(50, 6); // 50 USDC → BN(50_000_000)
-const human = getNumberFromBN(bn, 9); // BN → human-readable SOL
+// correct
+const amount = getBN(50, 6); // 50 USDC -> BN(50_000_000)
+const human = getNumberFromBN(bn, 9); // BN -> human-readable SOL
 
-// ✗ avoid - manual scaling is fragile and error-prone
+// avoid - manual scaling is fragile and error-prone
 const amount = new BN(50 * 1_000_000);
 ```
 
@@ -77,10 +81,10 @@ cliffAmount >= depositedAmount - 1  (and the stream ends at most 1 second after 
 If classification triggers, it silently changes the on-chain stream type and cannot be undone after creation.
 
 ```ts
-// ✗ dangerous - may reclassify as Lock on-chain
+// dangerous - may reclassify as Lock on-chain
 createVesting({ amount: getBN(1000, 6), cliffAmount: getBN(999, 6), ... });
 
-// ✓ safe - well below the threshold
+// safe - well below the threshold
 createVesting({ amount: getBN(1000, 6), cliffAmount: getBN(100, 6), ... });
 ```
 
@@ -99,11 +103,11 @@ createVesting({ amount: getBN(1000, 6), cliffAmount: getBN(100, 6), ... });
 `transfer()` calls `prepareTransferInstructions` internally, which embeds a `ComputeBudgetProgram.setComputeUnitLimit` instruction (default: 100001). Passing `computeLimit` to `buildTransaction` would add a duplicate compute budget instruction and cause the transaction to fail.
 
 ```ts
-// ✓ correct - omit computeLimit for transfer
+// correct - omit computeLimit for transfer
 const result = await transfer({ id: streamId, newRecipient: pk(recipient) }, invoker, env);
 const built = await buildTransaction(result.instructions, { feePayer: invoker.publicKey }, env);
 
-// ✗ wrong - duplicate compute budget instruction
+// wrong - duplicate compute budget instruction
 const built = await buildTransaction(result.instructions, { feePayer: invoker.publicKey, computeLimit: 200_000 }, env);
 ```
 
@@ -113,13 +117,13 @@ const built = await buildTransaction(result.instructions, { feePayer: invoker.pu
 
 <Accordion title="Prefer createLock / createVesting over raw create()" value="wrappers">
 
-The composable wrappers enforce protocol constraints, compute `amountPerPeriod` via `computeAmountPerPeriod()`, apply correct lock flags, and validate inputs before sending any RPC request.
+The composable API enforces protocol constraints, computes `amountPerPeriod` via `computeAmountPerPeriod()`, applies correct lock flags, and validates inputs before sending any RPC request.
 
 ```ts
-// ✓ preferred - constraints and math handled for you
+// preferred - constraints and math handled for you
 import { createLock, createVesting } from "@streamflow/stream/solana/api";
 
-// ✗ avoid - must manually set all fields correctly
+// avoid - must manually set all fields correctly
 import { create } from "@streamflow/stream/solana/api";
 ```
 
@@ -132,10 +136,10 @@ import { create } from "@streamflow/stream/solana/api";
 Use the `cause` option when wrapping errors. This preserves the original error object and full stack trace through the chain.
 
 ```ts
-// ✓ correct - original error and stack preserved
+// correct - original error and stack preserved
 throw new Error("Failed to create stream", { cause: originalError });
 
-// ✗ avoid - loses original stack, often prints [object Object]
+// avoid - loses original stack, often prints [object Object]
 throw new Error(`Failed to create stream: ${originalError}`);
 ```
 

@@ -98,7 +98,7 @@ Providing `initialAllocation` creates **two streams atomically**: the main vesti
 ### Phase 1 - Get instructions (returns BatchInstructionResult)
 
 ```ts
-const start = Math.floor(Date.now() / 1000) + 10;
+const start = Math.floor(Date.now() / 1000) + 10; // 10 seconds from now
 
 const result = await createVesting(
   {
@@ -106,7 +106,7 @@ const result = await createVesting(
     tokenId: "TokenMintAddress...",
     amount: new BN(3_600_000_000), // 3600 tokens at 6 decimals
     start,
-    period: 86400,
+    period: 86400, // 1 day, in seconds
     duration: 365 * 86400,
     name: "Vest + Allocation",
     cancelableBySender: true,
@@ -192,7 +192,7 @@ const invoker = Keypair.fromSecretKey(Uint8Array.from(secret));
 `buildVestingParams` resolves `duration` or `endDate`, computes `amountPerPeriod` via ceiling division, and fills in protocol defaults before passing to the client.
 
 ```ts
-const start = Math.floor(Date.now() / 1000) + 10;
+const start = Math.floor(Date.now() / 1000) + 10; // 10 seconds from now
 
 const { txId, metadataId } = await client.create(
   buildVestingParams({
@@ -230,9 +230,9 @@ const { ixs, metadata, metadataPubKey } = await client.prepareCreateInstructions
   buildVestingParams({
     recipient: "RecipientWalletAddress...",
     tokenId: "TokenMintAddress...",
-    amount: new BN(3_600_000_000),
+    amount: new BN(3_600_000_000), // 3600 tokens at 6 decimals
     start,
-    period: 86400,
+    period: 86400, // 1 day, in seconds
     duration: 365 * 86400,
     name: "Employee Vesting",
   }),
