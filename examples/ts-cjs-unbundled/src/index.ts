@@ -7,15 +7,15 @@
  * 3. Basic usage of the SDK packages
  */
 
-// Import specific exports from each package
-import { SolanaStreamClient } from "@streamflow/stream";
 import { ICluster, ContractError } from "@streamflow/common";
+import { prepareTransaction } from "@streamflow/common";
 import { StreamflowDistributorSolana } from "@streamflow/distributor";
-import { SolanaStakingClient } from "@streamflow/staking";
-import { SolanaLaunchpadClient } from "@streamflow/launchpad";
 // Other entrypoints to test that the package.json is correct
 import type { MerkleDistributor } from "@streamflow/distributor/solana";
-import { prepareTransaction } from "@streamflow/common";
+import { SolanaLaunchpadClient } from "@streamflow/launchpad";
+import { SolanaStakingClient } from "@streamflow/staking";
+// Import specific exports from each package
+import { SolanaStreamClient } from "@streamflow/stream";
 
 // Import IDL files to test import resolving
 // Note: Using require for JSON imports in CJS context

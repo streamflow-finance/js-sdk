@@ -1,6 +1,7 @@
 import { createJudge, createJudgeHarness } from "vitest-evals";
-import { callModel } from "./llm.js";
+
 import type { Criteria, SkillEvalInput, SkillEvalOutput } from "./harness.js";
+import { callModel } from "./llm.js";
 
 export const JUDGE_MODEL = process.env.JUDGE_MODEL ?? "opencode/opencode-go/deepseek-v4.1-flash";
 

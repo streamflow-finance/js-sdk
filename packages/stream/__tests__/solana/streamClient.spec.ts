@@ -1,6 +1,6 @@
+import { type Keypair, PublicKey, type VersionedTransaction } from "@solana/web3.js";
 import { BN } from "bn.js";
 import { describe, expect, test, beforeEach, vi } from "vitest";
-import { type Keypair, PublicKey, type VersionedTransaction } from "@solana/web3.js";
 
 import { SolanaStreamClient } from "../../solana/StreamClient.js";
 import { ICluster } from "../../solana/types.js";

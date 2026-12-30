@@ -1,6 +1,6 @@
 import { PublicKey } from "@solana/web3.js";
-import { Buffer } from "buffer";
 import BN from "bn.js";
+import { Buffer } from "buffer";
 
 import { ICluster, ContractErrorCode, AlignedProxyErrorCode } from "./types.js";
 import type { ISearchStreams } from "./types.js";

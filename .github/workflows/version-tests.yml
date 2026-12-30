@@ -19,11 +19,14 @@ jobs:
           cache: "pnpm"
       - name: 📂 Install dependencies
         run: pnpm install
-      - name: ✨ Prettier
+      # oxlint and oxfmt declare Node >= 20 (their engines); lint/format results don't depend on the Node version, so the Format and Lint steps are skipped on older matrix entries.
+      - name: ✨ Format
+        if: matrix.node-version >= 20
         run: pnpm format:check
       - name: 📦 Build packages
         run: pnpm build
       - name: 🔍 Lint
+        if: matrix.node-version >= 20
         run: pnpm lint
       - name: 🧪 Run Tests
         run: pnpm test

@@ -1,4 +1,6 @@
-import { Suspense } from "react";
+import browserCollections from "collections/browser";
+import { useFumadocsLoader } from "fumadocs-core/source/client";
+import { DocsLayout } from "fumadocs-ui/layouts/docs";
 import {
   DocsBody,
   DocsDescription,
@@ -7,14 +9,12 @@ import {
   MarkdownCopyButton,
   ViewOptionsPopover,
 } from "fumadocs-ui/layouts/docs/page";
-import { DocsLayout } from "fumadocs-ui/layouts/docs";
-import browserCollections from "collections/browser";
-import { source } from "@/lib/source";
-import { useFumadocsLoader } from "fumadocs-core/source/client";
+import { Suspense } from "react";
 
 import { useMDXComponents } from "@/components/mdx";
 import { baseOptions } from "@/lib/layout.shared";
 import { PageActionsContext, usePageActions } from "@/lib/page-actions-context";
+import { source } from "@/lib/source";
 
 import type { Route } from "./+types/docs";
 

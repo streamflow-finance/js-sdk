@@ -1,9 +1,11 @@
+import { Card, Cards } from "fumadocs-ui/components/card";
+import { HomeLayout } from "fumadocs-ui/layouts/home";
+import { BookOpen, Blocks, Zap, Code2, ArrowRight, Terminal, GitFork, ExternalLink, Copy, Check } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
-import { HomeLayout } from "fumadocs-ui/layouts/home";
-import { Card, Cards } from "fumadocs-ui/components/card";
+
 import { baseOptions } from "@/lib/layout.shared";
-import { BookOpen, Blocks, Zap, Code2, ArrowRight, Terminal, GitFork, ExternalLink, Copy, Check } from "lucide-react";
+
 import type { Route } from "./+types/home";
 
 // ── Loader ────────────────────────────────────────────────────────────────────

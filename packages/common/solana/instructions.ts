@@ -4,8 +4,8 @@ import {
   createAssociatedTokenAccountIdempotentInstruction,
   createSyncNativeInstruction,
 } from "@solana/spl-token";
-import type { Connection, PublicKey, TransactionInstruction } from "@solana/web3.js";
 import { SystemProgram } from "@solana/web3.js";
+import type { Connection, PublicKey, TransactionInstruction } from "@solana/web3.js";
 import type BN from "bn.js";
 
 export const prepareWrappedAccount = async (

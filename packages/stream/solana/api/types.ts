@@ -1,3 +1,4 @@
+import type { SignerWalletAdapter } from "@solana/wallet-adapter-base";
 import {
   type BlockhashWithExpiryBlockHeight,
   type Commitment,
@@ -9,7 +10,6 @@ import {
   type TransactionSignature,
   type VersionedTransaction,
 } from "@solana/web3.js";
-import type { SignerWalletAdapter } from "@solana/wallet-adapter-base";
 import { type ComputeLimitEstimate, type ComputePriceEstimate, ICluster, type Invoker } from "@streamflow/common";
 import type PQueue from "p-queue";
 

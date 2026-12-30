@@ -1,5 +1,5 @@
-import BN from "bn.js";
 import { httpError, type AmountLike } from "@streamflow/common";
+import BN from "bn.js";
 
 import { DEFAULT_AIRDROP_API_URL, type AirdropApiEnv } from "./types.js";
 

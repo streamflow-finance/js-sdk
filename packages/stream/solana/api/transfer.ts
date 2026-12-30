@@ -1,8 +1,8 @@
 import { type Invoker } from "@streamflow/common";
 
 import type { ITransferData } from "../types.js";
-import type { Env, InstructionResult } from "./types.js";
 import { createClientFromEnv } from "./types.js";
+import type { Env, InstructionResult } from "./types.js";
 
 /**
  * Prepare transfer instructions.

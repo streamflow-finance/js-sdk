@@ -1,8 +1,8 @@
 import { type Invoker } from "@streamflow/common";
 
 import type { IWithdrawData } from "../types.js";
-import type { Env, InstructionResult } from "./types.js";
 import { createClientFromEnv } from "./types.js";
+import type { Env, InstructionResult } from "./types.js";
 
 /** Builds withdraw instructions for one stream. */
 export async function withdraw(params: IWithdrawData, invoker: Invoker, env: Env): Promise<InstructionResult> {

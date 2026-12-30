@@ -1,7 +1,7 @@
+import { cloudflare } from "@cloudflare/vite-plugin";
 import { reactRouter } from "@react-router/dev/vite";
 import tailwindcss from "@tailwindcss/vite";
 import mdx from "fumadocs-mdx/vite";
-import { cloudflare } from "@cloudflare/vite-plugin";
 import path from "node:path";
 import { defineConfig } from "vite";
 

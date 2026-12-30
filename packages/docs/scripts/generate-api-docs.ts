@@ -1,7 +1,7 @@
-import { Application } from "typedoc";
-import { resolve } from "path";
 import { rmSync, mkdirSync, existsSync, writeFileSync, mkdtempSync } from "fs";
 import { tmpdir } from "os";
+import { resolve } from "path";
+import { Application } from "typedoc";
 
 const markdownOptions = {
   plugin: ["typedoc-plugin-markdown"],

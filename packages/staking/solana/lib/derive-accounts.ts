@@ -1,5 +1,4 @@
 import { PublicKey } from "@solana/web3.js";
-// eslint-disable-next-line no-restricted-imports
 import BN from "bn.js";
 
 import {

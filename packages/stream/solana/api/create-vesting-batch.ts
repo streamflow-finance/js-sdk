@@ -1,11 +1,11 @@
 import { type PublicKey } from "@solana/web3.js";
-import BN from "bn.js";
 import { type Invoker } from "@streamflow/common";
+import BN from "bn.js";
 
 import type { ICreateMultipleLinearStreamData, IRecipient } from "../types.js";
+import { createBatch } from "./create-batch.js";
 import { computeAmountPerPeriod, resolveDuration } from "./create-vesting.js";
 import type { BatchInstructionResult, Env, NativeOptions } from "./types.js";
-import { createBatch } from "./create-batch.js";
 
 /** One recipient in a vesting batch. */
 export interface IVestingBatchRecipient {
@@ -50,16 +50,14 @@ export function buildVestingBatchParams(params: ICreateVestingBatchParams): ICre
     withdrawalFrequency: params.withdrawalFrequency ?? (params.automaticWithdrawal ? params.period : 0),
     ...(params.partner !== undefined && { partner: params.partner }),
     ...(params.tokenProgramId !== undefined && { tokenProgramId: params.tokenProgramId }),
-    recipients: params.recipients.map(
-      (r): IRecipient => ({
-        recipient: r.recipient,
-        amount: r.amount,
-        name: r.name,
-        cliffAmount: r.cliffAmount ?? new BN(0),
-        amountPerPeriod:
-          r.amountPerPeriod ?? computeAmountPerPeriod(r.amount, r.cliffAmount ?? new BN(0), duration, params.period),
-      }),
-    ),
+    recipients: params.recipients.map((r): IRecipient => ({
+      recipient: r.recipient,
+      amount: r.amount,
+      name: r.name,
+      cliffAmount: r.cliffAmount ?? new BN(0),
+      amountPerPeriod:
+        r.amountPerPeriod ?? computeAmountPerPeriod(r.amount, r.cliffAmount ?? new BN(0), duration, params.period),
+    })),
   };
 }
 

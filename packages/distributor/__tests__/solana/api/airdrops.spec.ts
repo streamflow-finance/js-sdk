@@ -1,14 +1,14 @@
 import { type BorshInstructionCoder, type Program } from "@coral-xyz/anchor";
 import { getAssociatedTokenAddressSync, MINT_SIZE, MintLayout, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { PublicKey, SystemProgram, type AccountInfo, type TransactionInstruction } from "@solana/web3.js";
+import { type Invoker } from "@streamflow/common";
 import BN from "bn.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type Invoker } from "@streamflow/common";
 
 import { claimAirdrop, type ClaimAirdropParams } from "../../../solana/api/claim-airdrop.js";
 import { clawbackAirdrop } from "../../../solana/api/clawback-airdrop.js";
-import { createAirdrop } from "../../../solana/api/create-airdrop.js";
 import { createAirdropTree, type IAirdropTreeRecipient } from "../../../solana/api/create-airdrop-tree.js";
+import { createAirdrop } from "../../../solana/api/create-airdrop.js";
 import type { Env } from "../../../solana/api/types.js";
 import { SolanaDistributorClient } from "../../../solana/clients/index.js";
 import type { MerkleDistributor as MerkleDistributorProgramType } from "../../../solana/descriptor/merkle_distributor.js";

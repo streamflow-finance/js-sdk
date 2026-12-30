@@ -1,9 +1,6 @@
 // Latest version of the SDK that does not use Anchor. It supports raw instructions.
 
-import BN from "bn.js";
-import bs58 from "bs58";
-import { Buffer } from "buffer";
-import type PQueue from "p-queue";
+import { Program } from "@coral-xyz/anchor";
 import {
   ASSOCIATED_TOKEN_PROGRAM_ID,
   addExtraAccountMetasForExecute,
@@ -49,9 +46,64 @@ import {
   signAndExecuteTransaction,
   type ThrottleParams,
 } from "@streamflow/common";
+import BN from "bn.js";
 import * as borsh from "borsh";
-import { Program } from "@coral-xyz/anchor";
+import bs58 from "bs58";
+import { Buffer } from "buffer";
+import type PQueue from "p-queue";
 
+import { createClient, transformContract } from "./api-public/index.js";
+import {
+  ALIGNED_COMPUTE_LIMIT,
+  ALIGNED_PRECISION_FACTOR_POW,
+  DEFAULT_AUTO_CLAIM_FEE_SOL,
+  DEFAULT_CREATION_FEE_SOL,
+  DEFAULT_STREAMFLOW_FEE,
+  FEE_ORACLE_PUBLIC_KEY,
+  ORIGINAL_CONTRACT_SENDER_OFFSET,
+  PARTNER_ORACLE_PROGRAM_ID,
+  PARTNERS_SCHEMA,
+  PROGRAM_ID,
+  STREAM_STRUCT_OFFSET_OLD_METADATA_KEY,
+  STREAM_STRUCT_OFFSET_RECIPIENT,
+  STREAM_STRUCT_OFFSET_SENDER,
+  STREAM_STRUCT_OFFSETS,
+  STREAMFLOW_TREASURY_PUBLIC_KEY,
+  TX_FINALITY_CONFIRMED,
+  WITHDRAW_AVAILABLE_AMOUNT,
+  WITHDRAWOR,
+  WITHDRAWOR_PUBLIC_KEY,
+} from "./constants.js";
+import { isCreateAlignedStreamData, isStrictTokenLockCreate } from "./contractUtils.js";
+import StreamflowAlignedUnlocksIDL from "./descriptor/idl/streamflow_aligned_unlocks.json";
+import type { StreamflowAlignedUnlocks as AlignedUnlocksProgramType } from "./descriptor/streamflow_aligned_unlocks.js";
+import {
+  cancelStreamInstruction,
+  claimRoutedFeeStreamInstruction,
+  createStreamInstruction,
+  createStreamV2Instruction,
+  createUncheckedStreamInstruction,
+  createUncheckedStreamV2Instruction,
+  topupStreamInstruction,
+  transferStreamInstruction,
+  updateStreamInstruction,
+  withdrawStreamInstruction,
+} from "./instructions.js";
+import type { IPartnerLayout } from "./instructionTypes.js";
+import {
+  deriveContractPDA,
+  deriveEscrowPDA,
+  deriveStreamMetadataPDA,
+  deriveTestOraclePDA,
+} from "./lib/derive-accounts.js";
+import {
+  calculateTotalAmountToDeposit,
+  decodeStream,
+  encodeStreamNameAsArray,
+  extractSolanaErrorCode,
+  sendAndConfirmStreamRawTransaction,
+  signAllTransactionWithRecipients,
+} from "./lib/utils.js";
 import {
   AlignedContract,
   type AlignedUnlocksContract,
@@ -93,58 +145,6 @@ import {
   StreamDirection,
   StreamType,
 } from "./types.js";
-import {
-  calculateTotalAmountToDeposit,
-  decodeStream,
-  encodeStreamNameAsArray,
-  extractSolanaErrorCode,
-  sendAndConfirmStreamRawTransaction,
-  signAllTransactionWithRecipients,
-} from "./lib/utils.js";
-import {
-  ALIGNED_COMPUTE_LIMIT,
-  ALIGNED_PRECISION_FACTOR_POW,
-  DEFAULT_AUTO_CLAIM_FEE_SOL,
-  DEFAULT_CREATION_FEE_SOL,
-  DEFAULT_STREAMFLOW_FEE,
-  FEE_ORACLE_PUBLIC_KEY,
-  ORIGINAL_CONTRACT_SENDER_OFFSET,
-  PARTNER_ORACLE_PROGRAM_ID,
-  PARTNERS_SCHEMA,
-  PROGRAM_ID,
-  STREAM_STRUCT_OFFSET_OLD_METADATA_KEY,
-  STREAM_STRUCT_OFFSET_RECIPIENT,
-  STREAM_STRUCT_OFFSET_SENDER,
-  STREAM_STRUCT_OFFSETS,
-  STREAMFLOW_TREASURY_PUBLIC_KEY,
-  TX_FINALITY_CONFIRMED,
-  WITHDRAW_AVAILABLE_AMOUNT,
-  WITHDRAWOR,
-  WITHDRAWOR_PUBLIC_KEY,
-} from "./constants.js";
-import {
-  cancelStreamInstruction,
-  claimRoutedFeeStreamInstruction,
-  createStreamInstruction,
-  createStreamV2Instruction,
-  createUncheckedStreamInstruction,
-  createUncheckedStreamV2Instruction,
-  topupStreamInstruction,
-  transferStreamInstruction,
-  updateStreamInstruction,
-  withdrawStreamInstruction,
-} from "./instructions.js";
-import type { IPartnerLayout } from "./instructionTypes.js";
-import type { StreamflowAlignedUnlocks as AlignedUnlocksProgramType } from "./descriptor/streamflow_aligned_unlocks.js";
-import StreamflowAlignedUnlocksIDL from "./descriptor/idl/streamflow_aligned_unlocks.json";
-import {
-  deriveContractPDA,
-  deriveEscrowPDA,
-  deriveStreamMetadataPDA,
-  deriveTestOraclePDA,
-} from "./lib/derive-accounts.js";
-import { isCreateAlignedStreamData, isStrictTokenLockCreate } from "./contractUtils.js";
-import { createClient, transformContract } from "./api-public/index.js";
 
 const METADATA_ACC_SIZE = 1104;
 const ALIGNED_METADATA_ACC_SIZE = 320;
@@ -560,7 +560,7 @@ export class SolanaStreamClient {
         cancelableByRecipient,
         cancelableBySender,
         canTopup,
-        oracleType: (!!oracleType ? { [oracleType]: {} } : { none: {} }) as OracleType,
+        oracleType: (oracleType ? { [oracleType]: {} } : { none: {} }) as OracleType,
         streamName: encodeStreamNameAsArray(streamName),
         minPrice: typeof minPrice === "number" ? getBN(minPrice, ALIGNED_PRECISION_FACTOR_POW) : minPrice,
         maxPrice: typeof maxPrice === "number" ? getBN(maxPrice, ALIGNED_PRECISION_FACTOR_POW) : maxPrice,
@@ -574,9 +574,9 @@ export class SolanaStreamClient {
         expiryPercentage:
           typeof expiryPercentage === "number"
             ? getBN(expiryPercentage, ALIGNED_PRECISION_FACTOR_POW)
-            : expiryPercentage ?? new BN(0),
+            : (expiryPercentage ?? new BN(0)),
         floorPrice:
-          typeof floorPrice === "number" ? getBN(floorPrice, ALIGNED_PRECISION_FACTOR_POW) : floorPrice ?? new BN(0),
+          typeof floorPrice === "number" ? getBN(floorPrice, ALIGNED_PRECISION_FACTOR_POW) : (floorPrice ?? new BN(0)),
       })
       .accountsPartial({
         payer: sender.publicKey,

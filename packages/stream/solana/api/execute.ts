@@ -1,7 +1,7 @@
 import { executeTransaction, executeMultipleTransactions } from "@streamflow/common";
 
-import type { BatchExecuteResult, BuiltTransaction, ExecutionEnv } from "./types.js";
 import { resolveConnection } from "./types.js";
+import type { BatchExecuteResult, BuiltTransaction, ExecutionEnv } from "./types.js";
 
 /** Sends one built transaction and returns its signature. */
 export async function execute(builtTx: BuiltTransaction, env: ExecutionEnv): Promise<string> {

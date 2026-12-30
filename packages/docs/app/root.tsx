@@ -1,10 +1,12 @@
-import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
-import { RootProvider } from "fumadocs-ui/provider/react-router";
 import { ReactRouterProvider } from "fumadocs-core/framework/react-router";
 import { rewritePath } from "fumadocs-core/negotiation";
-import "./app.css";
-import type { Route } from "./+types/root";
+import { RootProvider } from "fumadocs-ui/provider/react-router";
 import type { ReactNode } from "react";
+
+import "./app.css";
+import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
+
+import type { Route } from "./+types/root";
 
 // LLMs middleware: rewrite /docs/{path}.mdx → /llms.mdx/docs/{path}
 const { rewrite: rewriteLLM } = rewritePath("/docs{/*path}.mdx", "/llms.mdx/docs{/*path}");

@@ -5,6 +5,7 @@ import {
   getTransferFeeConfig,
   NATIVE_MINT,
 } from "@solana/spl-token";
+import { Connection, PublicKey, SystemProgram } from "@solana/web3.js";
 import type {
   AccountInfo,
   AccountMeta,
@@ -13,7 +14,6 @@ import type {
   MemcmpFilter,
   TransactionInstruction,
 } from "@solana/web3.js";
-import { Connection, PublicKey, SystemProgram } from "@solana/web3.js";
 import {
   ICluster,
   invariant,
@@ -48,9 +48,9 @@ import {
   SOL_FEE_PROGRAM_VERSION,
   STREAMFLOW_TREASURY_PUBLIC_KEY,
 } from "../constants.js";
-import { MINIMUM_FEE_FALLBACK, resolveAirdropFeeLamportsUsingApi } from "../fees.js";
 import MerkleDistributorIDL from "../descriptor/idl/merkle_distributor.json";
 import type { MerkleDistributor as MerkleDistributorProgramType } from "../descriptor/merkle_distributor.js";
+import { MINIMUM_FEE_FALLBACK, resolveAirdropFeeLamportsUsingApi } from "../fees.js";
 import type {
   AnyClaimStatus,
   MerkleDistributor,

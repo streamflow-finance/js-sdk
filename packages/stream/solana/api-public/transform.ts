@@ -1,6 +1,6 @@
-import BN from "bn.js";
 import { PublicKey } from "@solana/web3.js";
 import { ata, getBN, pk } from "@streamflow/common";
+import BN from "bn.js";
 
 import { ALIGNED_PRECISION_FACTOR_POW, STREAMFLOW_TREASURY_PUBLIC_KEY } from "../constants.js";
 import { Contract, AlignedContract } from "../types.js";

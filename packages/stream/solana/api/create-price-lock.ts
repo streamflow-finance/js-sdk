@@ -1,11 +1,11 @@
 import { type PublicKey } from "@solana/web3.js";
-import type BN from "bn.js";
 import { type Invoker } from "@streamflow/common";
+import type BN from "bn.js";
 
 import type { ICreateAlignedStreamData, OracleTypeName } from "../types.js";
-import type { CreateInstructionResult, Env, NativeOptions } from "./types.js";
 import { buildLockParams } from "./create-lock.js";
 import { create } from "./create.js";
+import type { CreateInstructionResult, Env, NativeOptions } from "./types.js";
 
 export interface ICreatePriceLockParams {
   recipient: string;

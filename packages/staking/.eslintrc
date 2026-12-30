@@ -1,5 +1,0 @@
-{
-  "extends": [
-    "@streamflow/eslint-config"
-  ]
-}

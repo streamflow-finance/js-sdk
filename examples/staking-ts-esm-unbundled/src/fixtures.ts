@@ -1,5 +1,4 @@
 import type { PublicKey } from "@solana/web3.js";
-
 import { getBN } from "@streamflow/common";
 import {
   type SolanaStakingClient,

@@ -1,5 +1,5 @@
-import type { Keypair, PublicKey, VersionedTransaction } from "@solana/web3.js";
 import type { SignerWalletAdapter } from "@solana/wallet-adapter-base";
+import type { Keypair, PublicKey, VersionedTransaction } from "@solana/web3.js";
 
 type SignerInput = SignerWalletAdapter | Keypair | { publicKey: PublicKey };
 

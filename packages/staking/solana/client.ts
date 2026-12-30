@@ -1,5 +1,5 @@
-import type { AccountsCoder, AnchorError, Idl, IdlAccounts, ProgramAccount, ProgramError } from "@coral-xyz/anchor";
 import { Program, parseIdlErrors, translateError } from "@coral-xyz/anchor";
+import type { AccountsCoder, AnchorError, Idl, IdlAccounts, ProgramAccount, ProgramError } from "@coral-xyz/anchor";
 import { TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import {
   type Commitment,
@@ -9,8 +9,12 @@ import {
   SystemProgram,
   type TransactionInstruction,
 } from "@solana/web3.js";
-import { ContractError, ICluster, type ITransactionResult, invariant, type IInteractExt } from "@streamflow/common";
 import {
+  ContractError,
+  ICluster,
+  type ITransactionResult,
+  invariant,
+  type IInteractExt,
   buildSendThrottler,
   checkOrCreateAtaBatch,
   createAndEstimateTransaction,
@@ -23,8 +27,8 @@ import {
   signAndExecuteTransaction,
   unwrapExecutionParams,
 } from "@streamflow/common";
-import type PQueue from "p-queue";
 import BN from "bn.js";
+import type PQueue from "p-queue";
 
 import {
   REWARD_ENTRY_BYTE_OFFSETS,
@@ -37,12 +41,12 @@ import {
   STREAMFLOW_TREASURY_PUBLIC_KEY,
 } from "./constants.js";
 import { type FeeManager as FeeManagerProgramType } from "./descriptor/fee_manager.js";
-import GovernorIDL from "./descriptor/idl/governor.json";
+import { type Governor as GovernorProgramType } from "./descriptor/governor.js";
 import FeeManagerIDL from "./descriptor/idl/fee_manager.json";
+import GovernorIDL from "./descriptor/idl/governor.json";
 import RewardPoolIDL from "./descriptor/idl/reward_pool.json";
 import RewardPoolDynamicIDL from "./descriptor/idl/reward_pool_dynamic.json";
 import StakePoolIDL from "./descriptor/idl/stake_pool.json";
-import { type Governor as GovernorProgramType } from "./descriptor/governor.js";
 import { type RewardPool as RewardPoolProgramType } from "./descriptor/reward_pool.js";
 import { type RewardPoolDynamic as RewardPoolDynamicProgramType } from "./descriptor/reward_pool_dynamic.js";
 import { type StakePool as StakePoolProgramType } from "./descriptor/stake_pool.js";
@@ -121,8 +125,6 @@ interface IInitOptions {
 export class SolanaStakingClient {
   connection: Connection;
 
-  private readonly cluster: ICluster;
-
   private readonly commitment: Commitment | ConnectionConfig;
 
   private readonly sendThrottler: PQueue;
@@ -137,7 +139,6 @@ export class SolanaStakingClient {
     sendRate = 1,
     sendThrottler,
   }: IInitOptions) {
-    this.cluster = cluster;
     this.commitment = commitment;
     this.connection = new Connection(clusterUrl, this.commitment);
     this.sendThrottler = sendThrottler ?? buildSendThrottler(sendRate);

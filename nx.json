@@ -16,7 +16,7 @@
       "cache": true
     },
     "lint": {
-      "inputs": ["default", "^production"],
+      "inputs": ["default", "^production", "{workspaceRoot}/.oxlintrc.json"],
       "cache": true
     },
     "typecheck": {
@@ -42,12 +42,7 @@
       "{workspaceRoot}/tsconfig.json",
       "{workspaceRoot}/skills/**/*"
     ],
-    "production": [
-      "default",
-      "!{projectRoot}/**/?(*.)+(spec|test).[jt]s?(x)",
-      "!{projectRoot}/tsconfig.spec.json",
-      "!{projectRoot}/.eslintrc.json"
-    ]
+    "production": ["default", "!{projectRoot}/**/?(*.)+(spec|test).[jt]s?(x)", "!{projectRoot}/tsconfig.spec.json"]
   },
   "release": {
     "version": {

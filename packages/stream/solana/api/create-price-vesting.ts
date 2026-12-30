@@ -1,12 +1,12 @@
 import { type PublicKey } from "@solana/web3.js";
-import type BN from "bn.js";
 import { getBN, type Invoker } from "@streamflow/common";
+import type BN from "bn.js";
 
 import { ALIGNED_PRECISION_FACTOR_POW } from "../constants.js";
 import type { ICreateAlignedStreamData, OracleTypeName } from "../types.js";
-import type { CreateInstructionResult, Env, NativeOptions } from "./types.js";
 import { buildVestingParams } from "./create-vesting.js";
 import { create } from "./create.js";
+import type { CreateInstructionResult, Env, NativeOptions } from "./types.js";
 
 export interface ICreatePriceVestingParams {
   recipient: string;

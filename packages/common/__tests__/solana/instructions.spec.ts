@@ -1,7 +1,7 @@
-import BN from "bn.js";
-import { describe, expect, test } from "vitest";
 import { ASSOCIATED_TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync, NATIVE_MINT } from "@solana/spl-token";
 import { type Connection, Keypair, SystemProgram } from "@solana/web3.js";
+import BN from "bn.js";
+import { describe, expect, test } from "vitest";
 
 import { prepareWrappedAccount } from "../../solana/instructions.js";
 

@@ -2,8 +2,8 @@ import { PublicKey } from "@solana/web3.js";
 import { type Invoker } from "@streamflow/common";
 
 import type { ICreateMultipleAlignedStreamData, ICreateMultipleLinearStreamData } from "../types.js";
-import type { BatchInstructionResult, Env, NativeOptions } from "./types.js";
 import { createClientFromEnv } from "./types.js";
+import type { BatchInstructionResult, Env, NativeOptions } from "./types.js";
 
 /** Builds shared setup instructions and one creation batch per recipient. */
 export async function createBatch(

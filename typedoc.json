@@ -3,7 +3,7 @@
   "name": "Streamflow SDK",
   "entryPointStrategy": "packages",
   "includeVersion": false,
-  "exclude": ["examples/*", "packages/docs", "packages/eslint-config"],
+  "exclude": ["examples/*", "packages/docs"],
   "gitRevision": "master",
   "tsconfig": "./tsconfig.tsdoc.json",
   "compilerOptions": {

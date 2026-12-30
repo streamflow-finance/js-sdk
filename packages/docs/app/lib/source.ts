@@ -1,9 +1,8 @@
+import { docs, meta } from "collections/server";
 import { loader } from "fumadocs-core/source";
 import { toFumadocsSource } from "fumadocs-mdx/runtime/server";
-import { createElement } from "react";
 import { icons } from "lucide-react";
-
-import { docs, meta } from "collections/server";
+import { createElement } from "react";
 
 export const source = loader(toFumadocsSource(docs, meta), {
   baseUrl: "/docs",

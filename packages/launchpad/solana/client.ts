@@ -17,8 +17,6 @@ import {
   getBN,
   type IInteractExt,
   type ITransactionResult,
-} from "@streamflow/common";
-import {
   buildSendThrottler,
   checkOrCreateAtaBatch,
   getFilters,
@@ -38,7 +36,6 @@ import {
   FEE_ORACLE_PUBLIC_KEY,
   WITHDRAWOR_PUBLIC_KEY,
   PROGRAM_ID as STREAM_PROGRAM_ID,
-  PARTNER_ORACLE_PROGRAM_ID,
 } from "@streamflow/stream";
 import BN from "bn.js";
 import type PQueue from "p-queue";
@@ -85,8 +82,6 @@ export class SolanaLaunchpadClient {
 
   private readonly vestingId: PublicKey;
 
-  private readonly partnerOracleProgramId: PublicKey;
-
   private readonly feeOraclePublicKey: PublicKey;
 
   public readonly program: Program<StreamflowLaunchpad>;
@@ -128,7 +123,6 @@ export class SolanaLaunchpadClient {
       programIds?.dynamicVesting ? programIds.dynamicVesting : ALIGNED_UNLOCKS_PROGRAM_ID[cluster],
     );
     this.vestingId = pk(programIds?.vesting ? programIds.vesting : STREAM_PROGRAM_ID[cluster]);
-    this.partnerOracleProgramId = new PublicKey(PARTNER_ORACLE_PROGRAM_ID[cluster]);
     this.feeOraclePublicKey = new PublicKey(FEE_ORACLE_PUBLIC_KEY[cluster]);
   }
 
@@ -220,7 +214,7 @@ export class SolanaLaunchpadClient {
         vestingStartTs: new BN(vestingStartTs),
         vestingEndTs: new BN(vestingEndTs),
         vestingPeriod: new BN(vestingPeriod),
-        oracleType: (!!oracleType ? { [oracleType]: {} } : { none: {} }) as OracleType,
+        oracleType: (oracleType ? { [oracleType]: {} } : { none: {} }) as OracleType,
         minPrice: getBN(minPrice, ALIGNED_PRECISION_FACTOR_POW),
         maxPrice: getBN(maxPrice, ALIGNED_PRECISION_FACTOR_POW),
         minPercentage: getBN(minPercentage, ALIGNED_PRECISION_FACTOR_POW),

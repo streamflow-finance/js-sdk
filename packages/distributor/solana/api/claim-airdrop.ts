@@ -1,9 +1,9 @@
-import BN from "bn.js";
 import { httpError, normalizeInvoker, toBN, type AmountLike, type Invoker } from "@streamflow/common";
+import BN from "bn.js";
 
 import type { IClaimData } from "../types.js";
-import type { Env, InstructionResult } from "./types.js";
 import { createClientFromEnv, DEFAULT_AIRDROP_API_URL } from "./types.js";
+import type { Env, InstructionResult } from "./types.js";
 
 /**
  * Claim inputs. Pass `proof` with the amounts, or omit `proof` to fetch all three for `claimantAddress`.
