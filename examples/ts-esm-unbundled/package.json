@@ -9,7 +9,7 @@
     "start-node18": "node dist/start-node18.js",
     "start-node20": "node dist/start-node20.js",
     "verify": "npm run build && node dist/runner.js",
-    "validate-types": "tsc --noEmit"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@streamflow/stream": "workspace:*",

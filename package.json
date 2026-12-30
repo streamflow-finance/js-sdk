@@ -27,7 +27,7 @@
     "test": "lerna run test",
     "lint": "lerna run lint",
     "lint:fix": "lerna run lint:fix",
-    "typecheck": "lerna run typecheck --ignore @streamflow/docs",
+    "typecheck": "pnpm -r typecheck",
     "docs:build": "lerna exec -- typedoc",
     "validate-types": "lerna exec --ignore @streamflow/docs -- attw --pack --profile node16 .",
     "validate-packages": "lerna exec -- publint && pnpm validate-types",
