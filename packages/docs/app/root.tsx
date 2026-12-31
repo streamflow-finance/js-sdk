@@ -40,7 +40,7 @@ export function Layout({ children }: { children: ReactNode }) {
       </head>
       <body className="flex flex-col min-h-screen">
         <ReactRouterProvider>
-          <RootProvider>{children}</RootProvider>
+          <RootProvider theme={{ defaultTheme: "dark" }}>{children}</RootProvider>
         </ReactRouterProvider>
         <ScrollRestoration />
         <Scripts />

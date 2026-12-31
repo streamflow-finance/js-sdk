@@ -8,8 +8,8 @@ import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 
 Use this flow when you already have the proof and amounts. It claims the airdrop allocation with its proof and stakes the full claimable amount in a dynamic reward pool; the `stake` `rewardPools` entry creates the reward entry, and the airdrop claim guide covers fetching the proof from the API.
 
-<Tabs items={["Composable API", "SolanaStakingClient"]}>
-<Tab value="Composable API">
+<Tabs items={["Composable API", "SolanaStakingClient"]} groupId="api-style-staking">
+<Tab value="Composable API" forceMount>
 
 `claimAirdrop` and `stake` return instructions only; you build, sign, and execute the transactions in one TypeScript script split across three code blocks.
 
@@ -129,7 +129,7 @@ console.log("Stake transaction:", await signAndExecute(stakeBuilt));
 </Steps>
 
 </Tab>
-<Tab value="SolanaStakingClient">
+<Tab value="SolanaStakingClient" forceMount>
 
 `SolanaDistributorClient.claim()` and `SolanaStakingClient.stakeAndCreateEntries()` build, sign, and submit each transaction in one call.
 

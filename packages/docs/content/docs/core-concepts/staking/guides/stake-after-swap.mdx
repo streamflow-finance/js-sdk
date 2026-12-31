@@ -50,8 +50,8 @@ if (tokenBalance.lten(0)) {
 }
 ```
 
-<Tabs items={["Composable API", "SolanaStakingClient"]}>
-<Tab value="Composable API">
+<Tabs items={["Composable API", "SolanaStakingClient"]} groupId="api-style-staking">
+<Tab value="Composable API" forceMount>
 
 The three code blocks form one complete TypeScript script together with the balance check.
 
@@ -137,7 +137,7 @@ console.log("Stake transaction:", await signAndExecute(built));
 </Steps>
 
 </Tab>
-<Tab value="SolanaStakingClient">
+<Tab value="SolanaStakingClient" forceMount>
 
 `SolanaStakingClient.stakeAndCreateEntries()` builds, signs, and submits the stake transaction in one call.
 

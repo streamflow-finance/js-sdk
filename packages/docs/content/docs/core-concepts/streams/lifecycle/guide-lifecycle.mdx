@@ -12,8 +12,8 @@ import { Callout } from "fumadocs-ui/components/callout";
   allow all operations. Locks only support `withdraw`.
 </Callout>
 
-<Tabs items={["Composable API", "SolanaStreamClient"]}>
-<Tab value="Composable API">
+<Tabs items={["Composable API", "SolanaStreamClient"]} groupId="api-style-stream">
+<Tab value="Composable API" forceMount>
 
 <Steps>
 <Step>
@@ -148,7 +148,7 @@ console.log("Cancel:", sig);
 </Steps>
 
 </Tab>
-<Tab value="SolanaStreamClient">
+<Tab value="SolanaStreamClient" forceMount>
 
 The class-based API has high-level methods (`client.withdraw()`, `client.cancel()`, etc.) that sign and submit in one call, and `prepare*Instructions()` methods for manual transaction control.
 

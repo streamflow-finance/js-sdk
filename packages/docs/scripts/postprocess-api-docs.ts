@@ -113,8 +113,13 @@ function rewriteLinks(content: string, filePath: string, apiDir: string): string
       return `[${linkText}](${linkTarget})`;
     }
 
-    const relFromPackage = relative(packageApiDir, absoluteLink).split("\\").join("/");
-    return `[${linkText}](/docs/api/${packageName}/${relFromPackage}${fragment})`;
+    // fumadocs serves `<dir>/index.mdx` at `<dir>` (and the package root `index.mdx` at the package
+    // route), so a typedoc target of `.../index.md` must drop its trailing `index` segment.
+    const relFromPackage = relative(packageApiDir, absoluteLink)
+      .split("\\")
+      .join("/")
+      .replace(/\/?index$/, "");
+    return `[${linkText}](/docs/api/${[packageName, relFromPackage].filter(Boolean).join("/")}${fragment})`;
   });
 }
 

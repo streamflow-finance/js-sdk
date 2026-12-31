@@ -1,5 +1,5 @@
 {
   "title": "Resources",
-  "icon": "BookMarked",
+  "icon": "BookBookmark",
   "pages": ["program-ids", "best-practices", "error-codes", "security-audits", "faq", "changelog", "legal"]
 }

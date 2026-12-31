@@ -8,8 +8,8 @@ import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 
 Unstake the principal, claim pending rewards, and stake the combined amount. To close the old entry, pass `shouldClose: true`, let the new `stake` call pick a free nonce, and send the instruction sets in order.
 
-<Tabs items={["Composable API", "SolanaStakingClient"]}>
-<Tab value="Composable API">
+<Tabs items={["Composable API", "SolanaStakingClient"]} groupId="api-style-staking">
+<Tab value="Composable API" forceMount>
 
 The three code blocks form one complete TypeScript script.
 
@@ -151,7 +151,7 @@ for (const built of builtTransactions) {
 </Steps>
 
 </Tab>
-<Tab value="SolanaStakingClient">
+<Tab value="SolanaStakingClient" forceMount>
 
 `SolanaStakingClient.unstake()`, `claimRewards()`, and `stake()` build, sign, and submit each transaction in one call.
 

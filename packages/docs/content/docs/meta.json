@@ -1,4 +1,4 @@
 {
-  "title": "Streamflow Docs",
+  "title": "Streamflow JS SDK",
   "pages": ["index", "overview", "getting-started", "core-concepts", "api", "ai-tools", "resources"]
 }

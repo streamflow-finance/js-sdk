@@ -1,5 +1,5 @@
 ---
-title: Lifecycle Operations
+title: Overview
 description: Withdraw, topup, transfer, update, and cancel - params, constraints, and return types for both APIs.
 ---
 
@@ -22,8 +22,8 @@ After a stream is created, five operations are available. Each returns `Instruct
 
 Withdraw tokens that have vested. Omit `amount` to withdraw everything available.
 
-<Tabs items={["Composable API", "SolanaStreamClient"]}>
-<Tab value="Composable API">
+<Tabs items={["Composable API", "SolanaStreamClient"]} groupId="api-style-stream">
+<Tab value="Composable API" forceMount>
 
 ```ts
 import { withdraw, buildTransaction, sign, execute } from "@streamflow/stream/solana/api";
@@ -35,7 +35,7 @@ await execute(built, env);
 ```
 
 </Tab>
-<Tab value="SolanaStreamClient">
+<Tab value="SolanaStreamClient" forceMount>
 
 ```ts
 const { txId } = await client.withdraw({ id: streamId }, { invoker: recipientKeypair });
@@ -50,8 +50,8 @@ For locks: only works after `unlockDate` has passed.
 
 Add tokens to extend the stream's duration. Requires `canTopup: true` at creation.
 
-<Tabs items={["Composable API", "SolanaStreamClient"]}>
-<Tab value="Composable API">
+<Tabs items={["Composable API", "SolanaStreamClient"]} groupId="api-style-stream">
+<Tab value="Composable API" forceMount>
 
 ```ts
 import { topup } from "@streamflow/stream/solana/api";
@@ -68,7 +68,7 @@ await execute(built, env);
 ```
 
 </Tab>
-<Tab value="SolanaStreamClient">
+<Tab value="SolanaStreamClient" forceMount>
 
 ```ts
 const { txId } = await client.topup(
@@ -90,8 +90,8 @@ Change the recipient wallet. Requires `transferableBySender: true` at creation.
   it would duplicate the compute budget instruction.
 </Callout>
 
-<Tabs items={["Composable API", "SolanaStreamClient"]}>
-<Tab value="Composable API">
+<Tabs items={["Composable API", "SolanaStreamClient"]} groupId="api-style-stream">
+<Tab value="Composable API" forceMount>
 
 ```ts
 import { transfer } from "@streamflow/stream/solana/api";
@@ -104,7 +104,7 @@ await execute(built, env);
 ```
 
 </Tab>
-<Tab value="SolanaStreamClient">
+<Tab value="SolanaStreamClient" forceMount>
 
 ```ts
 const { txId } = await client.transfer(
@@ -120,8 +120,8 @@ const { txId } = await client.transfer(
 
 Terminate the stream early. Returns unvested tokens to the sender. Requires `cancelableBySender: true` at creation.
 
-<Tabs items={["Composable API", "SolanaStreamClient"]}>
-<Tab value="Composable API">
+<Tabs items={["Composable API", "SolanaStreamClient"]} groupId="api-style-stream">
+<Tab value="Composable API" forceMount>
 
 ```ts
 import { cancel } from "@streamflow/stream/solana/api";
@@ -133,7 +133,7 @@ await execute(built, env);
 ```
 
 </Tab>
-<Tab value="SolanaStreamClient">
+<Tab value="SolanaStreamClient" forceMount>
 
 ```ts
 const { txId } = await client.cancel({ id: streamId }, { invoker: senderKeypair });
@@ -153,8 +153,8 @@ Change the stream's release rate or permission flags. Requires `canUpdateRate: t
   `update` unless you use `SolanaStreamClient.create()` directly with `canUpdateRate: true` in the raw params.
 </Callout>
 
-<Tabs items={["Composable API", "SolanaStreamClient"]}>
-<Tab value="Composable API">
+<Tabs items={["Composable API", "SolanaStreamClient"]} groupId="api-style-stream">
+<Tab value="Composable API" forceMount>
 
 ```ts
 import { update } from "@streamflow/stream/solana/api";
@@ -167,7 +167,7 @@ await execute(built, env);
 ```
 
 </Tab>
-<Tab value="SolanaStreamClient">
+<Tab value="SolanaStreamClient" forceMount>
 
 ```ts
 const { txId } = await client.update(

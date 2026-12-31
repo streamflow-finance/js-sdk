@@ -15,7 +15,7 @@ import { withdraw, topup, transfer, cancel, update } from "@streamflow/stream/so
 ## Operations
 
 <Tabs items={["withdraw", "topup", "transfer", "cancel", "update"]}>
-<Tab value="withdraw">
+<Tab value="withdraw" forceMount>
 
 ### withdraw
 
@@ -43,7 +43,7 @@ const result = await withdraw({ id: streamId, amount: new BN(100) }, recipientIn
 - The invoker must be the stream's current recipient on-chain
 
 </Tab>
-<Tab value="topup">
+<Tab value="topup" forceMount>
 
 ### topup
 
@@ -71,7 +71,7 @@ const result = await topup(
 - Lock streams have `canTopup: false` hardcoded - topup will fail on locks
 
 </Tab>
-<Tab value="transfer">
+<Tab value="transfer" forceMount>
 
 ### transfer
 
@@ -95,7 +95,7 @@ const result = await transfer({ id: streamId, newRecipient: "NewWalletAddress...
 </Callout>
 
 </Tab>
-<Tab value="cancel">
+<Tab value="cancel" forceMount>
 
 ### cancel
 
@@ -119,7 +119,7 @@ const result = await cancel({ id: streamId }, senderInvoker, env);
 - Lock streams have `cancelableBySender: false` hardcoded
 
 </Tab>
-<Tab value="update">
+<Tab value="update" forceMount>
 
 ### update
 

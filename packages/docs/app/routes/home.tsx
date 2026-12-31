@@ -27,10 +27,14 @@ export async function loader(): Promise<{ version: string }> {
   }
 }
 
+export const meta: Route.MetaFunction = () => [
+  { title: "Streamflow JS SDK · Developer Docs" },
+  { name: "description", content: "Build token vesting, locks, staking pools, and Merkle airdrops on Solana." },
+];
+
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 const PKG_MANAGERS = ["npm", "pnpm", "yarn", "bun"] as const;
-const SDK_PACKAGES = ["stream", "common", "distributor", "staking"] as const;
 
 const PM_PREFIX: Record<(typeof PKG_MANAGERS)[number], string> = {
   npm: "npm install",
@@ -40,11 +44,14 @@ const PM_PREFIX: Record<(typeof PKG_MANAGERS)[number], string> = {
 };
 
 const PACKAGES = [
-  { name: "@streamflow/common", desc: "BN utils, TX helpers, types", href: "/docs/api/common" },
   { name: "@streamflow/stream", desc: "Vesting, locks, payments", href: "/docs/api/stream" },
+  { name: "@streamflow/common", desc: "BN utils, TX helpers, types", href: "/docs/api/common" },
   { name: "@streamflow/staking", desc: "Stake pools, rewards", href: "/docs/api/staking" },
+  { name: "@streamflow/launchpad", desc: "Token launches, dynamic vesting", href: "/docs/api/launchpad" },
   { name: "@streamflow/distributor", desc: "Merkle airdrops", href: "/docs/api/distributor" },
 ];
+
+const SDK_PACKAGES = PACKAGES.map((p) => p.name.replace("@streamflow/", ""));
 
 const EXTERNAL_LINKS = [
   { label: "App", href: "https://app.streamflow.finance" },
@@ -60,31 +67,36 @@ const EXTERNAL_LINKS = [
 
 function InstallBlock() {
   const [pm, setPm] = useState<(typeof PKG_MANAGERS)[number]>("npm");
-  const [pkg, setPkg] = useState<(typeof SDK_PACKAGES)[number]>("stream");
-  const [copied, setCopied] = useState(false);
+  const [pkg, setPkg] = useState(SDK_PACKAGES[0]);
+  const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
 
   const cmd = `${PM_PREFIX[pm]} @streamflow/${pkg}`;
 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(cmd);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setStatus("copied");
+      setTimeout(() => setStatus("idle"), 2000);
     } catch {
-      // clipboard access denied - no-op
+      setStatus("failed");
     }
   };
 
   return (
-    <div className="flex flex-col items-center gap-2 w-full max-w-[340px]">
-      <div className="flex rounded-lg border border-fd-border bg-fd-card p-0.5 gap-0.5">
+    <div className="flex flex-col items-center gap-2 w-full max-w-[400px]">
+      <div
+        role="group"
+        aria-label="Package manager"
+        className="flex rounded-lg border border-fd-border bg-fd-card p-0.5 gap-0.5"
+      >
         {PKG_MANAGERS.map((p) => (
           <button
             key={p}
             onClick={() => setPm(p)}
-            className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+            aria-pressed={pm === p}
+            className={`rounded-md px-3 py-1 min-h-8 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fd-ring ${
               pm === p
-                ? "bg-fd-primary text-fd-primary-foreground"
+                ? "bg-fd-accent text-fd-foreground font-medium"
                 : "text-fd-muted-foreground hover:text-fd-foreground"
             }`}
           >
@@ -92,14 +104,19 @@ function InstallBlock() {
           </button>
         ))}
       </div>
-      <div className="flex rounded-lg border border-fd-border bg-fd-card p-0.5 gap-0.5">
+      <div
+        role="group"
+        aria-label="SDK package"
+        className="flex flex-wrap justify-center rounded-lg border border-fd-border bg-fd-card p-0.5 gap-0.5"
+      >
         {SDK_PACKAGES.map((p) => (
           <button
             key={p}
             onClick={() => setPkg(p)}
-            className={`rounded-md px-2.5 py-1 text-xs font-mono transition-colors ${
+            aria-pressed={pkg === p}
+            className={`rounded-md px-2.5 py-1 min-h-8 text-xs font-mono transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fd-ring ${
               pkg === p
-                ? "bg-fd-accent text-fd-foreground font-semibold"
+                ? "bg-fd-accent text-fd-foreground font-medium"
                 : "text-fd-muted-foreground hover:text-fd-foreground"
             }`}
           >
@@ -109,16 +126,24 @@ function InstallBlock() {
       </div>
       <div className="flex w-full items-center gap-2 rounded-lg border border-fd-border bg-fd-card px-3.5 py-2.5">
         <Terminal className="size-3.5 shrink-0 text-fd-muted-foreground" />
-        <code className="flex-1 text-xs font-mono text-fd-foreground">{cmd}</code>
+        <code className="flex-1 text-left text-xs font-mono text-fd-foreground">{cmd}</code>
         <button
+          type="button"
           onClick={copy}
-          aria-label="Copy install command"
-          className="shrink-0 text-fd-muted-foreground hover:text-fd-foreground transition-colors"
+          aria-label={status === "copied" ? "Copied" : status === "failed" ? "Copy failed" : "Copy install command"}
+          className="shrink-0 inline-flex items-center justify-center size-8 rounded-md text-fd-muted-foreground hover:text-fd-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fd-ring"
         >
-          {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+          {status === "copied" ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
         </button>
       </div>
-      <span className="text-xs text-fd-muted-foreground">4 packages · dual ESM/CJS · Node ≥ 18</span>
+      {status === "failed" ? (
+        <span className="text-xs text-fd-error">Copy failed — select the command and copy it manually</span>
+      ) : (
+        <span className="text-xs text-fd-muted-foreground">5 packages · dual ESM/CJS · Node ≥ 18</span>
+      )}
+      <span className="sr-only" aria-live="polite">
+        {status === "copied" ? "Copied" : status === "failed" ? "Copy failed" : ""}
+      </span>
     </div>
   );
 }
@@ -156,19 +181,19 @@ export default function HomePage({ loaderData }: Route.ComponentProps) {
           <div className="flex flex-col items-center gap-7">
             <div className="flex items-center gap-2 rounded-full border border-fd-border bg-fd-card px-3 py-1">
               <span className="relative flex size-2">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-green-400 opacity-75" />
-                <span className="relative inline-flex size-2 rounded-full bg-green-500" />
+                <span className="absolute inline-flex size-full motion-safe:animate-ping rounded-full bg-fd-muted-foreground opacity-75" />
+                <span className="relative inline-flex size-2 rounded-full bg-fd-muted-foreground" />
               </span>
               <span className="text-xs text-fd-muted-foreground">v{version} · Solana</span>
             </div>
 
             <div className="flex flex-col items-center gap-3">
-              <h1 className="text-4xl font-bold tracking-tight text-fd-foreground md:text-5xl">
+              <h1 className="text-4xl leading-10 font-bold tracking-tight text-fd-foreground md:text-5xl md:leading-[56px]">
                 Streamflow
                 <br />
                 <span className="text-fd-primary">JS SDK</span>
               </h1>
-              <p className="text-sm leading-relaxed text-fd-muted-foreground max-w-[260px]">
+              <p className="text-sm leading-relaxed text-fd-muted-foreground max-w-[260px] text-balance">
                 Build token vesting, locks, staking pools, and Merkle airdrops on Solana.
               </p>
             </div>
@@ -178,7 +203,7 @@ export default function HomePage({ loaderData }: Route.ComponentProps) {
             <div className="flex items-center gap-3">
               <Link
                 to="/docs"
-                className="inline-flex items-center gap-2 rounded-lg bg-fd-primary px-5 py-2.5 text-sm font-medium text-fd-primary-foreground hover:opacity-90 transition-opacity"
+                className="inline-flex items-center gap-2 rounded-[10px] bg-fd-brand-fill px-5 py-2.5 text-sm font-medium text-fd-primary-foreground hover:opacity-90 transition-opacity"
               >
                 Visit Docs <ArrowRight className="size-3.5" />
               </Link>
@@ -186,7 +211,7 @@ export default function HomePage({ loaderData }: Route.ComponentProps) {
                 href="https://github.com/streamflow-finance/js-sdk"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-lg border border-fd-border bg-fd-card px-5 py-2.5 text-sm font-medium text-fd-foreground hover:bg-fd-accent transition-colors"
+                className="inline-flex items-center gap-2 rounded-[10px] border border-fd-border bg-fd-card px-5 py-2.5 text-sm font-medium text-fd-foreground hover:bg-fd-accent transition-colors"
               >
                 <GitFork className="size-3.5" /> View Repo
               </a>
@@ -200,9 +225,7 @@ export default function HomePage({ loaderData }: Route.ComponentProps) {
         {/* ── Right ── */}
         <div className="flex flex-1 flex-col justify-between px-8 py-12 md:px-14 md:py-14">
           <div className="flex flex-col gap-4">
-            <span className="text-xs font-semibold uppercase tracking-widest text-fd-muted-foreground">
-              Documentation
-            </span>
+            <h2 className="text-xs font-medium uppercase tracking-[0.08em] text-fd-muted-foreground">Documentation</h2>
             <Cards>
               <Card
                 href="/docs/getting-started"
@@ -232,7 +255,7 @@ export default function HomePage({ loaderData }: Route.ComponentProps) {
           </div>
 
           <div className="flex flex-col gap-4 pt-8 border-t border-fd-border mt-8 md:mt-0">
-            <span className="text-xs font-semibold uppercase tracking-widest text-fd-muted-foreground">Packages</span>
+            <h2 className="text-xs font-medium uppercase tracking-[0.08em] text-fd-muted-foreground">Packages</h2>
             <div className="flex flex-col gap-1.5">
               {PACKAGES.map((pkg) => (
                 <Link
@@ -240,10 +263,10 @@ export default function HomePage({ loaderData }: Route.ComponentProps) {
                   to={pkg.href}
                   className="group flex items-center justify-between rounded-lg border border-fd-border bg-fd-card px-3.5 py-2.5 hover:border-fd-primary/40 hover:bg-fd-accent/30 transition-colors"
                 >
-                  <span className="font-mono text-xs font-medium text-fd-foreground group-hover:text-fd-primary transition-colors">
+                  <span className="font-mono text-xs font-medium text-fd-foreground group-hover:text-fd-foreground transition-colors">
                     {pkg.name}
                   </span>
-                  <span className="hidden text-xs text-fd-muted-foreground sm:block">{pkg.desc}</span>
+                  <span className="text-xs text-fd-muted-foreground">{pkg.desc}</span>
                 </Link>
               ))}
             </div>

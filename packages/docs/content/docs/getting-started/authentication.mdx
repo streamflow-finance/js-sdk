@@ -21,7 +21,7 @@ The SDK accepts any of these three shapes and normalizes the invoker internally 
 ### Backend (Node.js) - Keypair
 
 <Tabs items={["from file", "from env var"]}>
-  <Tab value="from file">
+  <Tab value="from file" forceMount>
     ```ts
     import { Keypair } from "@solana/web3.js";
     import fs from "node:fs";
@@ -31,7 +31,7 @@ The SDK accepts any of these three shapes and normalizes the invoker internally 
     ```
 
   </Tab>
-  <Tab value="from env var">
+  <Tab value="from env var" forceMount>
     ```ts
     import { Keypair } from "@solana/web3.js";
 

@@ -9,8 +9,8 @@ import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 
 Create and fund a Merkle airdrop distributor, then confirm it on-chain with `@streamflow/distributor`. The composable path returns instructions for your wallet and never sends; the SDK does not compute the tree, so call the API or supply your own root and proofs.
 
-<Tabs items={["Composable API", "SolanaDistributorClient"]}>
-<Tab value="Composable API">
+<Tabs items={["Composable API", "SolanaDistributorClient"]} groupId="api-style-airdrop">
+<Tab value="Composable API" forceMount>
 
 The composable API stops at instructions: it has no `buildTransaction`, `sign`, or `execute` helpers, so you build, sign, and send with web3.js.
 
@@ -130,7 +130,7 @@ console.log(distributor);
 </Steps>
 
 </Tab>
-<Tab value="SolanaDistributorClient">
+<Tab value="SolanaDistributorClient" forceMount>
 
 `SolanaDistributorClient.create()` builds, signs, and submits the transaction in one call.
 

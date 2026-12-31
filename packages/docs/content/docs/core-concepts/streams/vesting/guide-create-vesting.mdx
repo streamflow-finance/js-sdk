@@ -7,11 +7,11 @@ import { Step, Steps } from "fumadocs-ui/components/steps";
 import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 import { Callout } from "fumadocs-ui/components/callout";
 
-<Tabs items={["Composable API", "SolanaStreamClient"]}>
-<Tab value="Composable API">
+<Tabs items={["Composable API", "SolanaStreamClient"]} groupId="api-style-stream">
+<Tab value="Composable API" forceMount>
 
 <Tabs items={["Simple vesting", "With initial allocation"]}>
-<Tab value="Simple vesting">
+<Tab value="Simple vesting" forceMount>
 
 <Steps>
 <Step>
@@ -83,7 +83,7 @@ console.log("Transaction:", signature);
 </Steps>
 
 </Tab>
-<Tab value="With initial allocation">
+<Tab value="With initial allocation" forceMount>
 
 Providing `initialAllocation` creates **two streams atomically**: the main vesting stream and a separate stream for the upfront allocation. The return type changes to `BatchInstructionResult`, and you must send a setup transaction followed by one transaction per stream.
 
@@ -159,7 +159,7 @@ for (const batch of result.creationBatches) {
 </Tabs>
 
 </Tab>
-<Tab value="SolanaStreamClient">
+<Tab value="SolanaStreamClient" forceMount>
 
 `client.create()` handles building, signing, and submission in a single call. For the `initialAllocation` pattern, use the composable API instead - it returns a `BatchInstructionResult` giving you control over each transaction in the sequence.
 
