@@ -1,3 +1,225 @@
+@import "@fontsource-variable/inter/standard.css";
 @import "tailwindcss";
 @import "fumadocs-ui/css/neutral.css";
 @import "fumadocs-ui/css/preset.css";
+
+@theme {
+  --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Token values follow Streamflow's branding guidelines: the ds v2 app theme in
+ * streamflow-app/packages/ui-theme (colors.css, typography.css), shared token-for-token
+ * with streamflow.finance. The brand book is reference only; where they differ, ds v2 wins. */
+@theme {
+  --color-fd-brand-fill: #1f5aff;
+  --color-fd-brand-indicator: #1f5aff;
+}
+
+:root {
+  --color-fd-background: #ffffff; /* ds gray-0 (background-neutral-darker) #ffffff */
+  --color-fd-foreground: #0f0f0f;
+  --color-fd-muted: #f0f0f0;
+  --color-fd-muted-foreground: #525252; /* ds gray-700 (foreground-neutral-subtle) #525252 */
+  --color-fd-popover: #ffffff;
+  --color-fd-popover-foreground: #0f0f0f;
+  --color-fd-card: #ffffff;
+  --color-fd-card-foreground: #0f0f0f;
+  --color-fd-border: #e5e5e5;
+  --color-fd-primary: #1f5aff;
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-brand-fill: #1f5aff; /* ds blue-400 (background-brand) #1f5aff */
+  --color-fd-brand-indicator: #1f5aff; /* ds blue-400 (border-brand) #1f5aff */
+  --color-fd-secondary: #f0f0f0;
+  --color-fd-secondary-foreground: #0f0f0f;
+  --color-fd-accent: #e5e5e5;
+  --color-fd-accent-foreground: #0f0f0f;
+  --color-fd-ring: #1f5aff;
+  --color-fd-overlay: rgb(8 8 8 / 0.5);
+  --color-fd-info: #1f5aff;
+  --color-fd-warning: #c86d06; /* ds orange-700 (3.72:1 on white) */
+  --color-fd-error: #cc2432; /* ds red-700 (5.43:1 on white) */
+  --color-fd-success: #057a24;
+  --color-fd-idea: hsl(259 78% 49%);
+}
+
+.dark {
+  --color-fd-background: #070a0f;
+  --color-fd-foreground: #eff1f6;
+  --color-fd-muted: #1a202b;
+  --color-fd-muted-foreground: #919cb1;
+  --color-fd-popover: #1a202b;
+  --color-fd-popover-foreground: #eff1f6;
+  --color-fd-card: #131821;
+  --color-fd-card-foreground: #eff1f6;
+  --color-fd-border: #242c3b;
+  --color-fd-primary: #3378ff; /* ds blue-300 (foreground-brand) #3378ff */
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-brand-fill: #1937f9; /* ds blue-500 (background-brand dark) #1937f9 */
+  --color-fd-brand-indicator: #1f5aff; /* ds blue-400 (border-brand) #1f5aff */
+  --color-fd-secondary: #1a202b;
+  --color-fd-secondary-foreground: #eff1f6;
+  --color-fd-accent: #242c3b;
+  --color-fd-accent-foreground: #eff1f6;
+  --color-fd-ring: #1f5aff;
+  --color-fd-overlay: rgb(8 8 8 / 0.7);
+  --color-fd-info: #3378ff;
+  --color-fd-warning: #fc9c0d;
+  --color-fd-error: #fd5e6c;
+  --color-fd-success: #20d945;
+  --color-fd-idea: hsl(256 86% 56%);
+}
+
+/* Code comments (shiki token colour) on dark cards: #6A737D is 3.7:1 on slate-900 — use DS slate-200 (6.43:1) */
+/* precedent: fumadocs-core rehype-code inline --shiki-dark vars on comment spans; theme cannot be overridden here */
+.dark #nd-page .shiki span[style*="#6A737D"] {
+  --shiki-dark: #919cb1 !important;
+}
+
+.dark :is(#nd-sidebar, #nd-sidebar-mobile) {
+  --color-fd-card: #070a0f;
+  --color-fd-muted: #1a202b;
+  --color-fd-secondary: #1a202b;
+  --color-fd-accent: #242c3b;
+  --color-fd-muted-foreground: #919cb1;
+  --color-fd-border: #242c3b;
+}
+
+body {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+@layer base {
+  :where(body, body *) {
+    letter-spacing: -0.02em;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-fd-ring);
+    outline-offset: 2px;
+  }
+}
+
+code,
+pre,
+kbd,
+samp,
+.font-mono {
+  letter-spacing: normal;
+}
+
+#nd-page > .prose {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+#nd-page > .prose :where(p, ul, ol, blockquote, h2, h3, h4) {
+  max-width: 34rem;
+}
+
+#nd-page > h1,
+.prose h1:not(.not-prose, .not-prose *),
+.prose h2:not(.not-prose, .not-prose *),
+.prose h3:not(.not-prose, .not-prose *),
+.prose h4:not(.not-prose, .not-prose *) {
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+#nd-page > h1,
+.prose h1:not(.not-prose, .not-prose *) {
+  font-size: 32px;
+  line-height: 40px;
+}
+
+.prose h2:not(.not-prose, .not-prose *) {
+  font-size: 24px;
+  line-height: 32px;
+}
+
+.prose h3:not(.not-prose, .not-prose *) {
+  font-size: 20px;
+  line-height: 28px;
+}
+
+.prose h4:not(.not-prose, .not-prose *) {
+  font-size: 18px;
+  line-height: 28px;
+}
+
+.prose strong,
+.prose h1 strong,
+.prose h2 strong,
+.prose h3 strong,
+.prose h4 strong {
+  font-weight: 700;
+}
+
+.prose th {
+  font-weight: 500;
+}
+
+/* Sidebar active: neutral w500 text + brand indicator, no tint — precedent: launchpad-app/src/features/docs/components/docs-sidebar.tsx */
+:is(#nd-sidebar, #nd-sidebar-mobile) a[data-active="true"] {
+  background: transparent;
+  color: var(--color-fd-foreground);
+  font-weight: 500;
+}
+
+:is(#nd-sidebar, #nd-sidebar-mobile) a[data-active="true"]::before {
+  background: var(--color-fd-brand-indicator);
+  width: 2px;
+}
+
+/* TOC active: neutral w500 text + brand indicator line — precedent: launchpad-app/src/features/docs/components/docs-sidebar.tsx */
+#nd-toc a[data-active="true"] {
+  color: var(--color-fd-foreground);
+  font-weight: 500;
+}
+
+#nd-toc path.stroke-fd-primary {
+  stroke: var(--color-fd-brand-indicator);
+}
+
+#nd-toc .bg-fd-primary {
+  background-color: var(--color-fd-brand-indicator);
+}
+
+/* Tabs active trigger: neutral w500 text on transparent + brand underline — precedent: packages/ui/src/components/ui/tabs.tsx */
+button[role="tab"] {
+  border-bottom-width: 2px;
+}
+
+button[role="tab"][data-state="active"] {
+  color: var(--color-fd-foreground);
+  font-weight: 500;
+  background: transparent;
+  border-bottom-color: var(--color-fd-brand-indicator);
+}
+
+/* Breadcrumb current page: neutral text, parents stay muted — precedent: packages/ui/src/components/ui/breadcrumb.tsx */
+#nd-page > div > span.text-fd-primary {
+  color: var(--color-fd-foreground);
+}
+
+/* Callout text: body size and foreground (warnings as prominent as body copy) */
+/* precedent: fumadocs-ui/components/callout.js (inline style --callout-color, .prose-no-margin) */
+#nd-page [style*="--callout-color"] .prose-no-margin {
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--color-fd-foreground);
+}
+
+/* Prev/next pager: separated from article body */
+#nd-page > .\@container {
+  margin-top: 3rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--color-fd-border);
+}
+
+/* Fills carrying white text use brand-fill — fumadocs search match <code> */
+.bg-fd-primary.text-fd-primary-foreground {
+  background-color: var(--color-fd-brand-fill);
+}
