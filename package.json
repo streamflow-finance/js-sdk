@@ -33,6 +33,7 @@
     "validate-packages": "nx run-many -t validate validate:types --projects=\"directory:packages/*\"",
     "format": "oxfmt",
     "format:check": "oxfmt --check .",
+    "derive-version": "node ./scripts/derive-version.mjs",
     "version-all": "nx release version",
     "publish": "pnpm validate-packages && nx release publish",
     "local-publish": "nx release publish --registry=http://localhost:4873/",

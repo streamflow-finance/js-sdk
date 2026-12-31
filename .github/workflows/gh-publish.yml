@@ -28,6 +28,7 @@ jobs:
       pr_number: ${{ steps.resolve.outputs.pr_number }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
       - uses: ./.github/actions/resolve-version
         id: resolve
 
@@ -71,7 +72,7 @@ jobs:
       - name: Set Current Version (stable)
         if: needs.resolve-version.outputs.release_type == 'stable'
         run: |
-          CURRENT_VERSION=$(node -p 'require("./packages/common/package.json").version')
+          CURRENT_VERSION=$(pnpm derive-version)
           echo "CURRENT_VERSION=${CURRENT_VERSION}" >> $GITHUB_ENV
       - name: Tag Check (stable)
         if: needs.resolve-version.outputs.release_type == 'stable'

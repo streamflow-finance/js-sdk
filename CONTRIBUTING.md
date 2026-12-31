@@ -33,7 +33,7 @@ Once the PR is opened and the required tests pass, the `Alpha Release` workflow 
 **The Workflow:**
 
 *   The workflow checks out your code.
-*   It determines the base version from the SDK packages' `package.json` (all SDK packages share one version).
+*   It determines the base version via `pnpm derive-version` (all SDK packages share one version).
 *   It calculates the alpha version using the pattern: `{base_version}-alpha.p{PR_NUMBER}.{SHORT_GIT_SHA}`.
     *   **Example:** If the base version is `1.2.3`, the PR number is `456`, and the short commit SHA is `abcdef0`, the alpha version will be `1.2.3-alpha.p456.abcdef0`.
 *   It modifies the SDK `package.json` files locally within the workflow runner to use this alpha version.
