@@ -1,16 +1,17 @@
 {
   "name": "@streamflow/launchpad",
   "version": "13.5.0",
-  "description": "Launch tokens with dynamic vesting on Solana (Streamflow Launchpad protocol).",
+  "description": "Run a fixed-price token sale on Solana: deposits in the quote token, capped allocations, and time-vested claims (Streamflow Launchpad protocol).",
   "keywords": [
     "solana",
     "blockchain",
     "streamflow",
     "launchpad",
-    "token-launch",
-    "fair-launch",
+    "token-sale",
+    "ido",
     "fundraising",
-    "dynamic-vesting"
+    "allocation",
+    "vesting"
   ],
   "license": "AGPL-3.0-or-later",
   "author": {
