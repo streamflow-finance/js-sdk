@@ -6,8 +6,8 @@ description: Full examples for batch lock and vesting creation - composable API 
 import { Step, Steps } from "fumadocs-ui/components/steps";
 import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 
-<Tabs items={["Composable API", "SolanaStreamClient"]}>
-<Tab value="Composable API">
+<Tabs items={["Composable API", "SolanaStreamClient"]} groupId="api-style-stream">
+<Tab value="Composable API" forceMount>
 
 ## Lock batch
 
@@ -147,7 +147,7 @@ for (const batch of result.creationBatches) {
 </Steps>
 
 </Tab>
-<Tab value="SolanaStreamClient">
+<Tab value="SolanaStreamClient" forceMount>
 
 `SolanaStreamClient.create()` in a loop covers most batch use cases. For large batches, build all transactions first and send them with `executeBatchSequential` from the composable API. `executeBatch` sends in parallel but requires every transaction to share one blockhash.
 

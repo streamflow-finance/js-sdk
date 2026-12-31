@@ -7,14 +7,38 @@ import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 
 Install `@streamflow/stream` using your preferred package manager.
 
-<Tabs items={["npm", "pnpm", "yarn", "bun"]}>
-  <Tab value="npm">```bash npm install @streamflow/stream ```</Tab>
-  <Tab value="pnpm">```bash pnpm add @streamflow/stream ```</Tab>
-  <Tab value="yarn">```bash yarn add @streamflow/stream ```</Tab>
-  <Tab value="bun">```bash bun add @streamflow/stream ```</Tab>
+<Tabs items={["npm", "pnpm", "yarn", "bun"]} groupId="pm">
+<Tab value="npm" forceMount>
+
+```bash
+npm install @streamflow/stream
+```
+
+</Tab>
+<Tab value="pnpm" forceMount>
+
+```bash
+pnpm add @streamflow/stream
+```
+
+</Tab>
+<Tab value="yarn" forceMount>
+
+```bash
+yarn add @streamflow/stream
+```
+
+</Tab>
+<Tab value="bun" forceMount>
+
+```bash
+bun add @streamflow/stream
+```
+
+</Tab>
 </Tabs>
 
-## Browser Polyfills
+## Browser polyfills
 
 The SDK uses the Node.js `Buffer` API (via the `buffer` package). Hashing uses the Web Crypto API (`globalThis.crypto.subtle`), available in modern browsers and Node.js. For browser runtimes, you may need polyfills:
 

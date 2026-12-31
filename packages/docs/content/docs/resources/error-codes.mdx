@@ -31,7 +31,7 @@ try {
 
 <Tabs items={["Vesting & Locks", "Price-Based (Aligned)"]}>
 
-<Tab value="Vesting & Locks">
+<Tab value="Vesting & Locks" forceMount>
 
 Errors from the core Vesting & Locks program. The SDK matches these by detecting `custom program error: 0xNN` in transaction logs and resolving via `SOLANA_ERROR_MAP`.
 
@@ -63,7 +63,7 @@ Errors from the core Vesting & Locks program. The SDK matches these by detecting
 
 </Tab>
 
-<Tab value="Price-Based (Aligned)">
+<Tab value="Price-Based (Aligned)" forceMount>
 
 Errors from the Aligned Proxy program, which handles price-based vesting and locks. These fire when using `SolanaStreamClient` with oracle-driven streams.
 

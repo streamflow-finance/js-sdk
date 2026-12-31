@@ -153,14 +153,14 @@ Writes up to 2000 characters of feedback to the Worker's log sink. It returns th
 The transport is Streamable HTTP at `POST /mcp`. Responses use `text/event-stream` with `data:` lines. There is no SSE-only legacy endpoint and no stdio transport.
 
 <Tabs items={["Claude Code", "curl"]}>
-<Tab value="Claude Code">
+<Tab value="Claude Code" forceMount>
 
 ```bash
 claude mcp add --transport http streamflow https://mcp.streamflow.finance/mcp
 ```
 
 </Tab>
-<Tab value="curl">
+<Tab value="curl" forceMount>
 
 ```bash
 curl -X POST https://mcp.streamflow.finance/mcp \

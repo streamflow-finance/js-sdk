@@ -27,16 +27,16 @@ It also references [`skills/stream-creation/assets/advanced.md`](https://github.
 ## Using the skill
 
 <Tabs items={["Claude Code", "OpenAI Codex", "Any AI assistant"]}>
-  <Tab value="Claude Code">
+  <Tab value="Claude Code" forceMount>
     Skills load automatically when you work on stream-related tasks. Claude Code discovers the `skills/` directory in the repo root and injects the relevant skill into context.
 
     For your own projects, copy the `skills/` directory to your project root - Claude Code will pick it up automatically.
 
   </Tab>
-  <Tab value="OpenAI Codex">
+  <Tab value="OpenAI Codex" forceMount>
     Add the contents of `SKILL.md` to your project's `AGENTS.md` - Codex reads this file automatically for project-level instructions.
   </Tab>
-  <Tab value="Any AI assistant">
+  <Tab value="Any AI assistant" forceMount>
     Open [`SKILL.md` on GitHub](https://github.com/streamflow-finance/js-sdk/blob/master/skills/stream-creation/SKILL.md), copy the raw content, and paste it into your chat before asking questions about stream creation. It is plain Markdown and works in any AI assistant - Claude, ChatGPT, Gemini, or any other.
   </Tab>
 </Tabs>

@@ -66,16 +66,12 @@ Both use the non-idempotent `createAssociatedTokenAccountInstruction`. `createMu
 
 All runs below are mainnet simulations (`simulateTransaction`, `sigVerify: false`) from a real wallet with 21 SOL and no WSOL account, creating a 0.1 SOL lock. In each one the prepare step and the create ran in sequence in a single transaction, the state the second `createMultiple` transaction sees.
 
-| SDK                                       | Result                                                                                 |
-| ----------------------------------------- | -------------------------------------------------------------------------------------- |
-| 13.4.0 as shipped                         | `IllegalOwner` on the duplicate WSOL account creation                                  |
-| Only the wrap amount fixed                | `IllegalOwner`                                                                         |
-| Only the account creation idempotent      | `InsufficientFunds`; program logs `Streamflow fees: 0.16 SOL, 0.25 SOL, 0.0005 Tokens` |
-| This branch, strict time lock             | Succeeds; wrap 100,500,000 lamports, fee 0.0005 SOL                                    |
-| This branch, `start: 0` full-cliff lock   | Succeeds; wrap 100,500,000 lamports                                                    |
-| This branch, cancelable stream            | Succeeds; wrap 100,190,000 lamports, fee 0.00019 SOL                                   |
-| This branch, aligned create (`cliff = 0`) | Succeeds; wrap 100,190,000 lamports, fee 0.00019 SOL                                   |
-| Aligned create with any cliff             | Rejected by the aligned program: `CliffNotSupported`                                   |
+| SDK                                  | Result                                                                                 |
+| ------------------------------------ | -------------------------------------------------------------------------------------- |
+| 13.4.0 as shipped                    | `IllegalOwner` on the duplicate WSOL account creation                                  |
+| Only the wrap amount fixed           | `IllegalOwner`                                                                         |
+| Only the account creation idempotent | `InsufficientFunds`; program logs `Streamflow fees: 0.16 SOL, 0.25 SOL, 0.0005 Tokens` |
+| Aligned create with any cliff        | Rejected by the aligned program: `CliffNotSupported`                                   |
 
 Tests:
 

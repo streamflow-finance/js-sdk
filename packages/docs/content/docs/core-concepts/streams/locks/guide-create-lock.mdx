@@ -7,8 +7,8 @@ import { Step, Steps } from "fumadocs-ui/components/steps";
 import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 import { Callout } from "fumadocs-ui/components/callout";
 
-<Tabs items={["Composable API", "SolanaStreamClient"]}>
-<Tab value="Composable API">
+<Tabs items={["Composable API", "SolanaStreamClient"]} groupId="api-style-stream">
+<Tab value="Composable API" forceMount>
 
 The composable API returns instructions you build, sign, and execute yourself - ideal when you need a custom fee payer, multi-sig, or wallet adapter.
 
@@ -92,7 +92,7 @@ console.log("Transaction:", signature);
 </Steps>
 
 </Tab>
-<Tab value="SolanaStreamClient">
+<Tab value="SolanaStreamClient" forceMount>
 
 `SolanaStreamClient.create()` handles building, signing, and submitting in one call - the pattern used in server-side integrations.
 

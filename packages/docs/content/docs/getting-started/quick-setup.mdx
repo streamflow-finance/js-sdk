@@ -15,13 +15,18 @@ The SDK exposes two distinct approaches. Pick one and stick with it - they inter
 | Returns     | Instructions only - you build, sign, execute  | Signs and submits in one call, or `prepare*()` for full control |
 | Best for    | Custom fee payers, multi-sig, wallet adapters | Server-side scripts, backend services, direct integration       |
 
-<Tabs items={["Composable API", "SolanaStreamClient"]}>
-<Tab value="Composable API">
+<Callout type="warn">
+  This example targets **devnet**. For mainnet, use a private RPC (Helius, QuickNode, Triton) and the mainnet program ID
+  from [Program IDs](/docs/resources/program-ids).
+</Callout>
+
+<Tabs items={["Composable API", "SolanaStreamClient"]} groupId="api-style-stream">
+<Tab value="Composable API" forceMount>
 
 <Steps>
 <Step>
 
-## Install dependencies
+## Install dependencies (Composable API)
 
 ```bash
 pnpm add @streamflow/stream @streamflow/common @solana/web3.js bn.js
@@ -53,8 +58,8 @@ import { ICluster, pk } from "@streamflow/common";
 // With an existing Connection (recommended)
 const env = {
   connection,
-  cluster: ICluster.Mainnet,
-  programId: pk("strmRqUCoQUgGUan5YhzUZa6KqdzwX5L6FpUxfmKg5m"), // mainnet
+  cluster: ICluster.Devnet,
+  programId: pk("HqDGZjaVRXJ9MGRQEw7qDc2rAr6iH1n1kAQdCZaCMfMZ"), // devnet
 };
 ```
 
@@ -62,8 +67,8 @@ Alternatively, provide just an RPC URL and a `Connection` is created internally:
 
 ```ts
 const env = {
-  rpcUrl: "https://api.mainnet-beta.solana.com",
-  programId: pk("strmRqUCoQUgGUan5YhzUZa6KqdzwX5L6FpUxfmKg5m"),
+  rpcUrl: "https://api.devnet.solana.com",
+  programId: pk("HqDGZjaVRXJ9MGRQEw7qDc2rAr6iH1n1kAQdCZaCMfMZ"), // devnet
 };
 ```
 
@@ -93,7 +98,7 @@ const invoker = Keypair.fromSecretKey(Uint8Array.from(secret));
 </Step>
 </Steps>
 
-## Complete example
+## Complete example (Composable API)
 
 ```ts title="setup.ts"
 import { Connection, Keypair } from "@solana/web3.js";
@@ -116,18 +121,13 @@ const invoker = Keypair.fromSecretKey(Uint8Array.from(secret));
 // createVesting(params, invoker, { ...env, isNative: false })
 ```
 
-<Callout type="warn">
-  This example targets **devnet**. For mainnet, use a private RPC (Helius, QuickNode, Triton) and the mainnet program ID
-  from [Program IDs](/docs/resources/program-ids).
-</Callout>
-
 </Tab>
-<Tab value="SolanaStreamClient">
+<Tab value="SolanaStreamClient" forceMount>
 
 <Steps>
 <Step>
 
-## Install dependencies
+## Install dependencies (SolanaStreamClient)
 
 ```bash
 pnpm add @streamflow/stream @streamflow/common @solana/web3.js bn.js
@@ -178,7 +178,7 @@ const invoker = Keypair.fromSecretKey(Uint8Array.from(secret));
 </Step>
 </Steps>
 
-## Complete example
+## Complete example (SolanaStreamClient)
 
 ```ts title="setup.ts"
 import { SolanaStreamClient, ICluster } from "@streamflow/stream";
