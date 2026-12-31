@@ -8,7 +8,9 @@ import type { Stream, DecodedStream, AlignedUnlocksContract } from "../types.js"
 import type { ContractSchema, DynamicContractSchema } from "./types.js";
 
 const isoToUnix = (iso: string | null): number => {
-  if (!iso) return 0;
+  if (!iso) {
+    return 0;
+  }
   const time = new Date(iso).getTime();
   return Number.isNaN(time) ? 0 : Math.floor(time / 1000);
 };
@@ -16,7 +18,9 @@ const isoToUnix = (iso: string | null): number => {
 const toBN = (value: string | number): BN => new BN(value);
 
 const mapOracleType = (apiType: string | null): Record<string, object> => {
-  if (!apiType) return { none: {} };
+  if (!apiType) {
+    return { none: {} };
+  }
   const mapping: Record<string, Record<string, object>> = {
     TEST: { test: {} },
     PYTH: { pyth: {} },

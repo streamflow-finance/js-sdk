@@ -5,6 +5,7 @@
   "categories": { "correctness": "error" },
   "ignorePatterns": ["**/dist/**", "examples/**", "packages/docs/**"],
   "rules": {
+    "curly": ["error", "all"],
     "no-debugger": "warn",
     "no-console": ["warn", { "allow": ["warn"] }],
     "no-shadow": "warn",

@@ -1952,7 +1952,9 @@ export class SolanaStreamClient {
 
     const sortedStreams = Object.entries(streams).sort(([, stream1], [, stream2]) => stream2.start - stream1.start);
 
-    if (type === StreamType.All) return sortedStreams;
+    if (type === StreamType.All) {
+      return sortedStreams;
+    }
 
     return sortedStreams.filter((stream) => stream[1].type === type);
   }
@@ -2003,7 +2005,9 @@ export class SolanaStreamClient {
   private async fetchAlignedProxiesByEntries(
     aligned: { index: number; pda: PublicKey }[],
   ): Promise<ReadonlyArray<AlignedUnlocksContract | null>> {
-    if (aligned.length === 0) return [];
+    if (aligned.length === 0) {
+      return [];
+    }
     const res = await this.alignedProxyProgram.account.contract.fetchMultiple(aligned.map((a) => a.pda));
     return res as ReadonlyArray<AlignedUnlocksContract | null>;
   }

@@ -43,7 +43,9 @@ async function fetchClaimant(distributorAddress: string, claimantAddress: string
     method: "GET",
     headers: env.apiKey ? { "x-api-key": env.apiKey } : {},
   });
-  if (!res.ok) throw await httpError("Airdrop claimant API error", res);
+  if (!res.ok) {
+    throw await httpError("Airdrop claimant API error", res);
+  }
 
   return (await res.json()) as ClaimantResponse;
 }

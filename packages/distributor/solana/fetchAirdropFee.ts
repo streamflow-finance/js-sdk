@@ -30,7 +30,9 @@ export const fetchAirdropFee = async (
     headers: apiKey ? { "x-api-key": apiKey } : {},
   });
 
-  if (!res.ok) throw await httpError("Airdrop fee API error", res);
+  if (!res.ok) {
+    throw await httpError("Airdrop fee API error", res);
+  }
 
   const json = (await res.json()) as AirdropFeeResponse;
   return json;

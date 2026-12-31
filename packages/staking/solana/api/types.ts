@@ -152,7 +152,9 @@ export type FundRewardPoolParams = Omit<FundPoolArgs, "feeValue" | "rewardPoolTy
 export type ClawbackRewardsParams = ClawbackRewardPoolArgs;
 
 export function createClientFromEnv(env: Env): SolanaStakingClient {
-  if (env.client) return env.client;
+  if (env.client) {
+    return env.client;
+  }
 
   if ("connection" in env) {
     return new SolanaStakingClient({

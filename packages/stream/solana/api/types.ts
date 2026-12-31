@@ -162,7 +162,9 @@ export function resolveConnection(env: Env): Connection {
 
 /** Returns env.client when present, otherwise creates a SolanaStreamClient from the connection or RPC URL. */
 export function createClientFromEnv(env: Env): SolanaStreamClient {
-  if (env.client) return env.client;
+  if (env.client) {
+    return env.client;
+  }
 
   if ("connection" in env) {
     return new SolanaStreamClient({

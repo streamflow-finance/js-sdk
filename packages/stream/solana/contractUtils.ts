@@ -37,8 +37,12 @@ export const calculateUnlockedAmount = ({
 }: ICalculateUnlockedAmount): BN => {
   const deposited = depositedAmount;
 
-  if (currentTimestamp < cliff) return new BN(0);
-  if (currentTimestamp > end) return deposited;
+  if (currentTimestamp < cliff) {
+    return new BN(0);
+  }
+  if (currentTimestamp > end) {
+    return deposited;
+  }
 
   const savedUnlockedFunds = lastRateChangeTime === 0 ? cliffAmount : fundsUnlockedAtLastRateChange;
   const savedUnlockedFundsTime = lastRateChangeTime === 0 ? cliff : lastRateChangeTime;

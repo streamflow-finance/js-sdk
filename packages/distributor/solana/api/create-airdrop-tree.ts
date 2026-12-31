@@ -73,7 +73,9 @@ export async function createAirdropTree(
     },
     body,
   });
-  if (!res.ok) throw await httpError("Airdrop tree API error", res);
+  if (!res.ok) {
+    throw await httpError("Airdrop tree API error", res);
+  }
 
   const response = (await res.json()) as CreateAirdropTreeResponse;
 
