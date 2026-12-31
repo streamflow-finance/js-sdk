@@ -1,10 +1,10 @@
 import { type PublicKey } from "@solana/web3.js";
-import BN from "bn.js";
 import { type Invoker } from "@streamflow/common";
+import BN from "bn.js";
 
 import type { ICreateMultipleLinearStreamData, IRecipient } from "../types.js";
-import type { BatchInstructionResult, Env, NativeOptions } from "./types.js";
 import { createBatch } from "./create-batch.js";
+import type { BatchInstructionResult, Env, NativeOptions } from "./types.js";
 
 /** One recipient in a lock batch. */
 export interface ILockBatchRecipient {
@@ -38,15 +38,13 @@ export function buildLockBatchParams(params: ICreateLockBatchParams): ICreateMul
     withdrawalFrequency: 0,
     ...(params.partner !== undefined && { partner: params.partner }),
     ...(params.tokenProgramId !== undefined && { tokenProgramId: params.tokenProgramId }),
-    recipients: params.recipients.map(
-      (r): IRecipient => ({
-        recipient: r.recipient,
-        amount: r.amount,
-        name: r.name,
-        cliffAmount: r.amount,
-        amountPerPeriod: new BN(1),
-      }),
-    ),
+    recipients: params.recipients.map((r): IRecipient => ({
+      recipient: r.recipient,
+      amount: r.amount,
+      name: r.name,
+      cliffAmount: r.amount,
+      amountPerPeriod: new BN(1),
+    })),
   };
 }
 

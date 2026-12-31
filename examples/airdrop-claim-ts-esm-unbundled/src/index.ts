@@ -1,5 +1,4 @@
 import { PublicKey } from "@solana/web3.js";
-
 import { getBN, ICluster } from "@streamflow/common";
 import { type MerkleDistributor, getDistributorPda } from "@streamflow/distributor/solana";
 import { claimAirdrop, createClientFromEnv } from "@streamflow/distributor/solana/api";

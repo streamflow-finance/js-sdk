@@ -1,6 +1,6 @@
-import BN from "bn.js";
 import { PublicKey } from "@solana/web3.js";
 import { ata, getBN, pk } from "@streamflow/common";
+import BN from "bn.js";
 
 import { ALIGNED_PRECISION_FACTOR_POW, STREAMFLOW_TREASURY_PUBLIC_KEY } from "../constants.js";
 import { Contract, AlignedContract } from "../types.js";
@@ -8,7 +8,9 @@ import type { Stream, DecodedStream, AlignedUnlocksContract } from "../types.js"
 import type { ContractSchema, DynamicContractSchema } from "./types.js";
 
 const isoToUnix = (iso: string | null): number => {
-  if (!iso) return 0;
+  if (!iso) {
+    return 0;
+  }
   const time = new Date(iso).getTime();
   return Number.isNaN(time) ? 0 : Math.floor(time / 1000);
 };
@@ -16,7 +18,9 @@ const isoToUnix = (iso: string | null): number => {
 const toBN = (value: string | number): BN => new BN(value);
 
 const mapOracleType = (apiType: string | null): Record<string, object> => {
-  if (!apiType) return { none: {} };
+  if (!apiType) {
+    return { none: {} };
+  }
   const mapping: Record<string, Record<string, object>> = {
     TEST: { test: {} },
     PYTH: { pyth: {} },

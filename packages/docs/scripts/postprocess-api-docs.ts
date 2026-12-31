@@ -1,5 +1,5 @@
-import { resolve, relative, join, dirname, basename } from "path";
 import { readdirSync, readFileSync, writeFileSync, renameSync } from "fs";
+import { resolve, relative, join, dirname, basename } from "path";
 
 const SCRIPTS_DIR = import.meta.dirname;
 const DOCS_DIR = resolve(SCRIPTS_DIR, "..");

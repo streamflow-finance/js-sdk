@@ -3,8 +3,8 @@ import type { TransactionInstruction } from "@solana/web3.js";
 import { invariant } from "../../lib/assertions.js";
 import type { ComputePriceEstimate, IInteractExt, ITransactionExtResolved } from "../types.js";
 import { createVersionedTransaction } from "../utils.js";
-import { pk } from "./public-key.js";
 import { resolveTransactionAccounts } from "./deserialize-raw-transaction.js";
+import { pk } from "./public-key.js";
 
 const createTestTransaction = (
   ixs: Parameters<typeof createVersionedTransaction>[0],

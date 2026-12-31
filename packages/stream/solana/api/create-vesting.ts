@@ -3,9 +3,9 @@ import { type Invoker } from "@streamflow/common";
 import BN from "bn.js";
 
 import type { ICreateLinearStreamData } from "../types.js";
-import type { BatchInstructionResult, CreateInstructionResult, Env, NativeOptions } from "./types.js";
-import { createClientFromEnv } from "./types.js";
 import { create } from "./create.js";
+import { createClientFromEnv } from "./types.js";
+import type { BatchInstructionResult, CreateInstructionResult, Env, NativeOptions } from "./types.js";
 
 export interface ICreateVestingParams {
   recipient: string;

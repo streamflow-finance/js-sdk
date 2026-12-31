@@ -25,11 +25,15 @@ export const fetchTokenPrice = async (
 
   try {
     const res = await impl(url, { signal: controller.signal });
-    if (!res.ok) throw await httpError("Price API error", res);
+    if (!res.ok) {
+      throw await httpError("Price API error", res);
+    }
     const json = (await res.json()) as TokensPricesResponse;
     const entry = json?.data?.[mintId];
     return { id: mintId, value: typeof entry?.value === "number" ? entry.value : undefined };
   } finally {
-    if (timeout) clearTimeout(timeout);
+    if (timeout) {
+      clearTimeout(timeout);
+    }
   }
 };

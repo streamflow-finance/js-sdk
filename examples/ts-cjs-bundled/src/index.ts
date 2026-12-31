@@ -1,11 +1,11 @@
-import { Stream, SolanaStreamClient } from "@streamflow/stream";
 import { ICluster } from "@streamflow/common";
-import { SolanaStakingClient } from "@streamflow/staking";
+import { prepareTransaction } from "@streamflow/common";
 import { StreamflowDistributorSolana } from "@streamflow/distributor";
-import { SolanaLaunchpadClient } from "@streamflow/launchpad";
 // Other entrypoints to test that the package.json is correct
 import type { MerkleDistributor } from "@streamflow/distributor/solana";
-import { prepareTransaction } from "@streamflow/common";
+import { SolanaLaunchpadClient } from "@streamflow/launchpad";
+import { SolanaStakingClient } from "@streamflow/staking";
+import { Stream, SolanaStreamClient } from "@streamflow/stream";
 
 // Import IDL files to test import resolving
 // Note: Using require for JSON imports in CJS context

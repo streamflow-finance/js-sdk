@@ -1,3 +1,4 @@
+import { type IdlAccounts, type IdlTypes, type Address } from "@coral-xyz/anchor";
 import type { SignerWalletAdapter } from "@solana/wallet-adapter-base";
 import type {
   Connection,
@@ -12,7 +13,6 @@ import type {
 import { getNumberFromBN } from "@streamflow/common";
 import type { ICluster, IPrepareExt, ITransactionExt, Invoker } from "@streamflow/common";
 import type BN from "bn.js";
-import { type IdlAccounts, type IdlTypes, type Address } from "@coral-xyz/anchor";
 import type { default as PQueue } from "p-queue";
 
 import { buildStreamType, calculateUnlockedAmount, decodeEndTime } from "./contractUtils.js";

@@ -1,7 +1,7 @@
-import { Buffer } from "buffer";
-import type { PublicKey } from "@solana/web3.js";
 import { TransactionInstruction } from "@solana/web3.js";
+import type { PublicKey } from "@solana/web3.js";
 import type BN from "bn.js";
+import { Buffer } from "buffer";
 
 import * as Layout from "./layout.js";
 import { encodeStreamName } from "./lib/utils.js";

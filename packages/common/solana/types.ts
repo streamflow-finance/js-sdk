@@ -1,3 +1,4 @@
+import type { Idl, IdlAccounts, IdlTypes, Program } from "@coral-xyz/anchor";
 import { type SignerWalletAdapter } from "@solana/wallet-adapter-base";
 import {
   type TransactionInstruction,
@@ -10,9 +11,8 @@ import {
   type VersionedTransaction,
 } from "@solana/web3.js";
 import type PQueue from "p-queue";
-import type { Idl, IdlAccounts, IdlTypes, Program } from "@coral-xyz/anchor";
 
-import type { PartnerOracle as PartnerOracle } from "./descriptor/partner_oracle.js";
+import type { PartnerOracle } from "./descriptor/partner_oracle.js";
 
 export type ComputePriceEstimate = (tx: string | (string | PublicKey)[]) => Promise<number>;
 export type ComputeLimitEstimate = (tx: VersionedTransaction) => Promise<number>;

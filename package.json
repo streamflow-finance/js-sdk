@@ -31,8 +31,9 @@
     "docs:build": "nx run-many -t docs:build --projects=\"directory:packages/*\"",
     "validate-types": "nx run-many -t validate:types --projects=\"directory:packages/*\"",
     "validate-packages": "nx run-many -t validate validate:types --projects=\"directory:packages/*\"",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check .",
+    "derive-version": "node ./scripts/derive-version.mjs",
     "version-all": "nx release version",
     "publish": "pnpm validate-packages && nx release publish",
     "local-publish": "nx release publish --registry=http://localhost:4873/",
@@ -54,15 +55,13 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "0.17.4",
     "@nx/js": "24.1.1",
-    "@types/eslint": "^8.56.3",
     "@types/node": "^24.3.0",
     "chokidar": "4.0.3",
-    "eslint": "^8.56.0",
-    "eslint-import-resolver-typescript": "3.8.3",
     "husky": "^8.0.0",
     "lint-staged": "^13.1.0",
     "nx": "24.1.1",
-    "prettier": "^3.2.5",
+    "oxfmt": "0.84.0",
+    "oxlint": "1.99.0",
     "publint": "0.3.8",
     "tsup": "^8.0.2",
     "typedoc": "0.27.8",
@@ -75,7 +74,7 @@
     "node": ">=26.12.1"
   },
   "lint-staged": {
-    "*.{ts,tsx,js,cjs,mjs,cts,json,yml,yaml}": "prettier --write"
+    "*.{ts,tsx,js,cjs,mjs,cts,json,yml,yaml}": "oxfmt"
   },
   "pnpm": {
     "overrides": {

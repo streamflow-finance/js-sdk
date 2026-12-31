@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 120,
+  "sortPackageJson": false,
+  "sortImports": {
+    "groups": [
+      ["builtin", "external", "type-builtin", "type-external"],
+      ["internal", "type-internal"],
+      ["parent", "sibling", "index", "type-parent", "type-sibling", "type-index"]
+    ]
+  },
+  "ignorePatterns": [
+    "*.md",
+    "pnpm-lock.yaml",
+    "**/descriptor/**",
+    "/.nx/workspace-data",
+    "packages/docs/.react-router/**",
+    "packages/docs/.source/**",
+    "packages/docs/build/**",
+    "packages/docs/.wrangler/**"
+  ]
+}

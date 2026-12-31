@@ -30,15 +30,21 @@ export const createClient = (options?: ApiClientOptions): ApiClient => {
       method: "GET",
       ...(options ?? {}),
     });
-    if (!res.ok) throw await httpError("Tabularium API error", res);
+    if (!res.ok) {
+      throw await httpError("Tabularium API error", res);
+    }
     return res.json() as unknown as T;
   };
 
   return {
     getContracts: async (opts?: GetContractsOptions): Promise<ContractSchema[]> => {
       const params = new URLSearchParams();
-      if (opts?.sender) params.set("sender", opts.sender);
-      if (opts?.recipient) params.set("recipient", opts.recipient);
+      if (opts?.sender) {
+        params.set("sender", opts.sender);
+      }
+      if (opts?.recipient) {
+        params.set("recipient", opts.recipient);
+      }
 
       const url = `${apiUrl}/v2/api/contracts/tabularium/${params.toString() ? `?${params.toString()}` : ""}`;
 

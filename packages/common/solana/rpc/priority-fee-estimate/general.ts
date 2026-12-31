@@ -1,9 +1,9 @@
 import type { Connection, PublicKey } from "@solana/web3.js";
 
 import { deserializeRawTransaction } from "../../lib/deserialize-raw-transaction.js";
+import { pk } from "../../lib/public-key.js";
 import type { GetPriorityFeeEstimateOptions } from "../types.js";
 import { resolveMedian } from "./calc-fee.js";
-import { pk } from "../../lib/public-key.js";
 
 /**
  * Fetch the recent prioritization fees from the RPC [getRecentPrioritizationFees] (https://solana.com/docs/rpc/http/getrecentprioritizationfees)

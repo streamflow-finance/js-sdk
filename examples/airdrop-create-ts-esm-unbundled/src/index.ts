@@ -1,5 +1,4 @@
 import { PublicKey } from "@solana/web3.js";
-
 import { getBN, ICluster } from "@streamflow/common";
 import { getDistributorPda } from "@streamflow/distributor/solana";
 import {

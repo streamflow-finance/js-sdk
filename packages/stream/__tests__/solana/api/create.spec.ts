@@ -1,6 +1,6 @@
-import BN from "bn.js";
 import { ComputeBudgetProgram, Keypair, PublicKey, SystemProgram, TransactionInstruction } from "@solana/web3.js";
 import { ICluster } from "@streamflow/common";
+import BN from "bn.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type SolanaStreamClient } from "../../../solana/StreamClient.js";

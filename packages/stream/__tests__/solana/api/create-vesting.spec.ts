@@ -1,5 +1,5 @@
-import BN from "bn.js";
 import { Keypair, PublicKey, TransactionInstruction } from "@solana/web3.js";
+import BN from "bn.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SolanaStreamClient } from "../../../solana/StreamClient.js";

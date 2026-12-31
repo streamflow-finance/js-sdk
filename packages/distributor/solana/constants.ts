@@ -2,10 +2,10 @@ import { parseIdlErrors } from "@coral-xyz/anchor";
 import { PublicKey } from "@solana/web3.js";
 import { ICluster } from "@streamflow/common";
 
-import { type MerkleDistributor } from "./descriptor/merkle_distributor.js";
-import MerkleDistributorIDL from "./descriptor/idl/merkle_distributor.json";
 import { type AlignedDistributor } from "./descriptor/aligned_distributor.js";
 import AlignedDistributorIDL from "./descriptor/idl/aligned_distributor.json";
+import MerkleDistributorIDL from "./descriptor/idl/merkle_distributor.json";
+import { type MerkleDistributor } from "./descriptor/merkle_distributor.js";
 
 export const MERKLE_DISTRIBUTOR_ERRORS = parseIdlErrors(MerkleDistributorIDL as MerkleDistributor);
 export const ALIGNED_DISTRIBUTOR_ERRORS = parseIdlErrors(AlignedDistributorIDL as AlignedDistributor);

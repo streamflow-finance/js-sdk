@@ -8,25 +8,24 @@
  * 4. Bundling with Vite
  */
 
-// Import the Streamflow packages
-import { SolanaStreamClient } from "@streamflow/stream";
 import { ICluster, ContractError } from "@streamflow/common";
+import { prepareTransaction } from "@streamflow/common";
 import { StreamflowDistributorSolana } from "@streamflow/distributor";
-// Import specific exports from staking package
-import { SolanaStakingClient } from "@streamflow/staking";
-// Import launchpad package
-import { SolanaLaunchpadClient } from "@streamflow/launchpad";
 // Other entrypoints to test that the package.json is correct
 import type { MerkleDistributor } from "@streamflow/distributor/solana";
-import { prepareTransaction } from "@streamflow/common";
-
-// Import IDL files to test import resolving
-import streamflowAlignedUnlocksIDL from "@streamflow/stream/solana/idl/streamflow_aligned_unlocks.json";
-import merkleDistributorIDL from "@streamflow/distributor/solana/idl/merkle_distributor.json";
 import alignedDistributorIDL from "@streamflow/distributor/solana/idl/aligned_distributor.json";
+import merkleDistributorIDL from "@streamflow/distributor/solana/idl/merkle_distributor.json";
+// Import launchpad package
+import { SolanaLaunchpadClient } from "@streamflow/launchpad";
+import streamflowLaunchpadIDL from "@streamflow/launchpad/solana/idl/streamflow_launchpad.json";
+// Import specific exports from staking package
+import { SolanaStakingClient } from "@streamflow/staking";
 import rewardPoolIDL from "@streamflow/staking/solana/idl/reward_pool.json";
 import stakePoolIDL from "@streamflow/staking/solana/idl/stake_pool.json";
-import streamflowLaunchpadIDL from "@streamflow/launchpad/solana/idl/streamflow_launchpad.json";
+// Import the Streamflow packages
+import { SolanaStreamClient } from "@streamflow/stream";
+// Import IDL files to test import resolving
+import streamflowAlignedUnlocksIDL from "@streamflow/stream/solana/idl/streamflow_aligned_unlocks.json";
 
 /**
  * Verify that we're running in the correct environment (ESM)

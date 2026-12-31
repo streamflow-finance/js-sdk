@@ -1,3 +1,4 @@
+import { Program } from "@coral-xyz/anchor";
 import {
   createAssociatedTokenAccountInstruction,
   getAssociatedTokenAddress,
@@ -7,8 +8,6 @@ import {
   TOKEN_2022_PROGRAM_ID,
 } from "@solana/spl-token";
 import type { SignerWalletAdapter } from "@solana/wallet-adapter-base";
-import bs58 from "bs58";
-import PQueue from "p-queue";
 import {
   ComputeBudgetProgram,
   Keypair,
@@ -28,8 +27,14 @@ import {
   type SimulatedTransactionResponse,
   type AddressLookupTableAccount,
 } from "@solana/web3.js";
-import { Program } from "@coral-xyz/anchor";
+import bs58 from "bs58";
+import PQueue from "p-queue";
 
+import { invariant } from "../lib/assertions.js";
+import { sleep } from "../lib/utils.js";
+import PartnerOracleIDL from "./descriptor/idl/partner_oracle.json";
+import type { PartnerOracle } from "./descriptor/partner_oracle.js";
+import { pk } from "./lib/public-key.js";
 import {
   type Account,
   type AtaParams,
@@ -40,11 +45,6 @@ import {
   type TransactionExecutionParams,
   TransactionFailedError,
 } from "./types.js";
-import { sleep } from "../lib/utils.js";
-import { invariant } from "../lib/assertions.js";
-import { pk } from "./lib/public-key.js";
-import type { PartnerOracle } from "./descriptor/partner_oracle.js";
-import PartnerOracleIDL from "./descriptor/idl/partner_oracle.json";
 
 const SIMULATE_TRIES = 3;
 

@@ -1,6 +1,6 @@
-import BN from "bn.js";
 import { Keypair, PublicKey } from "@solana/web3.js";
 import { getBN } from "@streamflow/common";
+import BN from "bn.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ALIGNED_PRECISION_FACTOR_POW } from "../../../solana/constants.js";

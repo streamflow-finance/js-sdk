@@ -3,8 +3,8 @@ import { type AccountInfo, Keypair, PublicKey, type TransactionInstruction } fro
 import BN from "bn.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type RewardPoolRef } from "../../../solana/api/index.js";
 import { claimRewards } from "../../../solana/api/claim-rewards.js";
+import { type RewardPoolRef } from "../../../solana/api/index.js";
 import { requestUnstake } from "../../../solana/api/request-unstake.js";
 import { stake } from "../../../solana/api/stake.js";
 import { unstake } from "../../../solana/api/unstake.js";

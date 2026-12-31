@@ -3,9 +3,9 @@ import { type Keypair, type PublicKey } from "@solana/web3.js";
 import { type IInteractExt, type IPrepareExt, type ITransactionResult, type IPrepareResult } from "@streamflow/common";
 import type BN from "bn.js";
 
+import { type FeeManager as FeeManagerIDL } from "./descriptor/fee_manager.js";
 import { type RewardPool as RewardPoolIDL } from "./descriptor/reward_pool.js";
 import { type StakePool as StakePoolIDL } from "./descriptor/stake_pool.js";
-import { type FeeManager as FeeManagerIDL } from "./descriptor/fee_manager.js";
 
 export type StakePool = IdlAccounts<StakePoolIDL>["stakePool"];
 export type StakeEntry = IdlAccounts<StakePoolIDL>["stakeEntry"];

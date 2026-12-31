@@ -1,10 +1,13 @@
-import BN from "bn.js";
-import type { TransactionInstruction } from "@solana/web3.js";
-import { PublicKey } from "@solana/web3.js";
 import { Program } from "@coral-xyz/anchor";
-import { getBN, getNumberFromBN, invariant, pk } from "@streamflow/common";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { PublicKey } from "@solana/web3.js";
+import type { TransactionInstruction } from "@solana/web3.js";
+import { getBN, getNumberFromBN, invariant, pk } from "@streamflow/common";
+import BN from "bn.js";
 
+import { ALIGNED_PRECISION_FACTOR_POW } from "../constants.js";
+import { type AlignedDistributor as AlignedAirdropsProgramType } from "../descriptor/aligned_distributor.js";
+import StreamflowAlignedAirdropsIDL from "../descriptor/idl/aligned_distributor.json";
 import {
   type AlignedDistributorData,
   type ClawbackAccounts,
@@ -14,11 +17,8 @@ import {
   type OracleType,
   type OracleTypeName,
 } from "../types.js";
-import BaseDistributorClient, { type IInitOptions } from "./BaseDistributorClient.js";
-import { type AlignedDistributor as AlignedAirdropsProgramType } from "../descriptor/aligned_distributor.js";
-import StreamflowAlignedAirdropsIDL from "../descriptor/idl/aligned_distributor.json";
-import { ALIGNED_PRECISION_FACTOR_POW } from "../constants.js";
 import { getAlignedDistributorPda, getDistributorPda, getTestOraclePda } from "../utils.js";
+import BaseDistributorClient, { type IInitOptions } from "./BaseDistributorClient.js";
 
 export default class SolanaAlignedDistributorClient extends BaseDistributorClient {
   public alignedProxyProgram: Program<AlignedAirdropsProgramType>;
@@ -160,7 +160,7 @@ export default class SolanaAlignedDistributorClient extends BaseDistributorClien
     return {
       totalAmountLocked: new BN(totalAmountLocked),
       totalAmountUnlocked: new BN(totalAmountUnlocked),
-      oracleType: (!!oracleType ? { [oracleType]: {} } : { none: {} }) as OracleType,
+      oracleType: (oracleType ? { [oracleType]: {} } : { none: {} }) as OracleType,
       minPrice: getBN(minPrice, ALIGNED_PRECISION_FACTOR_POW),
       maxPrice: getBN(maxPrice, ALIGNED_PRECISION_FACTOR_POW),
       minPercentage: getBN(minPercentage, ALIGNED_PRECISION_FACTOR_POW),

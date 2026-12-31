@@ -1,4 +1,4 @@
-import { type Buffer } from "buffer";
+import type { IdlTypes, IdlAccounts, Program } from "@coral-xyz/anchor";
 import type { PublicKey } from "@solana/web3.js";
 import type {
   IdlInstruction,
@@ -10,7 +10,7 @@ import type {
   PartnerOracleTypes,
 } from "@streamflow/common";
 import type BN from "bn.js";
-import type { IdlTypes, IdlAccounts, Program } from "@coral-xyz/anchor";
+import { type Buffer } from "buffer";
 
 import { type AlignedDistributor as AlignedDistributorIDL } from "./descriptor/aligned_distributor.js";
 import { type MerkleDistributor as MerkleDistributorIDL } from "./descriptor/merkle_distributor.js";

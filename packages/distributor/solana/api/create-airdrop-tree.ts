@@ -1,5 +1,5 @@
-import BN from "bn.js";
 import { httpError, type AmountLike } from "@streamflow/common";
+import BN from "bn.js";
 
 import { DEFAULT_AIRDROP_API_URL, type AirdropApiEnv } from "./types.js";
 
@@ -73,7 +73,9 @@ export async function createAirdropTree(
     },
     body,
   });
-  if (!res.ok) throw await httpError("Airdrop tree API error", res);
+  if (!res.ok) {
+    throw await httpError("Airdrop tree API error", res);
+  }
 
   const response = (await res.json()) as CreateAirdropTreeResponse;
 

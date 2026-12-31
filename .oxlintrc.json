@@ -1,0 +1,47 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["import", "typescript"],
+  "env": { "browser": true },
+  "categories": { "correctness": "error" },
+  "ignorePatterns": ["**/dist/**", "examples/**", "packages/docs/**"],
+  "rules": {
+    "curly": ["error", "all"],
+    "no-debugger": "warn",
+    "no-console": ["warn", { "allow": ["warn"] }],
+    "no-shadow": "warn",
+    "no-var": "error",
+    "no-array-constructor": "error",
+    "no-empty-function": ["error", { "allow": ["arrowFunctions", "functions", "methods"] }],
+    "no-implied-eval": "error",
+    "no-loop-func": "error",
+    "no-redeclare": "error",
+    "no-useless-constructor": "error",
+    "default-param-last": "error",
+    "prefer-const": "error",
+    "prefer-rest-params": "error",
+    "prefer-spread": "error",
+    "no-unused-vars": ["error", { "args": "after-used", "ignoreRestSiblings": true, "caughtErrors": "none" }],
+    "import/newline-after-import": "error",
+    "import/no-duplicates": "warn",
+    "import/no-named-as-default": "warn",
+    "import/no-named-as-default-member": "warn",
+    "typescript/adjacent-overload-signatures": "error",
+    "typescript/ban-types": "warn",
+    "typescript/consistent-type-imports": ["error", { "prefer": "type-imports", "fixStyle": "inline-type-imports" }],
+    "typescript/dot-notation": "error",
+    "typescript/explicit-module-boundary-types": "warn",
+    "typescript/no-empty-interface": "error",
+    "typescript/no-explicit-any": "warn",
+    "typescript/no-inferrable-types": "error",
+    "typescript/no-namespace": "error",
+    "typescript/no-unnecessary-type-constraint": "error",
+    "typescript/no-var-requires": "error",
+    "typescript/return-await": ["error", "in-try-catch"]
+  },
+  "overrides": [
+    {
+      "files": ["**/*.spec.ts", "**/*.test.ts", "**/__tests__/**/*.ts"],
+      "rules": { "typescript/no-explicit-any": "off" }
+    }
+  ]
+}

@@ -3,8 +3,8 @@ import { type Invoker } from "@streamflow/common";
 
 import type { ICreateDistributorData } from "../types.js";
 import type { ICreateAirdropTreeResult } from "./create-airdrop-tree.js";
-import type { Env, InstructionResult } from "./types.js";
 import { createClientFromEnv } from "./types.js";
+import type { Env, InstructionResult } from "./types.js";
 
 /**
  * Vesting schedule: `instant` releases everything at the start, `vested` unlocks linearly between the two timestamps.

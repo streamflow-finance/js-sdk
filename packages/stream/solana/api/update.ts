@@ -1,8 +1,8 @@
 import { type Invoker } from "@streamflow/common";
 
 import type { IUpdateData } from "../types.js";
-import type { Env, InstructionResult } from "./types.js";
 import { createClientFromEnv } from "./types.js";
+import type { Env, InstructionResult } from "./types.js";
 
 /**
  * Builds update instructions; aligned streams reject amountPerPeriod and automatic withdrawal. The SDK has no wrapper

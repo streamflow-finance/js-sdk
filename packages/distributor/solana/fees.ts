@@ -1,6 +1,6 @@
-import { type ICluster, multiplyBigIntByNumber, fetchTokenPrice } from "@streamflow/common";
-import type { Mint } from "@solana/spl-token";
 import { NATIVE_MINT } from "@solana/spl-token";
+import type { Mint } from "@solana/spl-token";
+import { type ICluster, multiplyBigIntByNumber, fetchTokenPrice } from "@streamflow/common";
 
 import { fetchAirdropFee } from "./fetchAirdropFee.js";
 
@@ -30,7 +30,9 @@ const LAMPORTS_PER_SOL = 1_000_000_000n;
 const lamportsToSolString = (lamports: bigint): string => {
   const int = lamports / LAMPORTS_PER_SOL;
   const frac = lamports % LAMPORTS_PER_SOL;
-  if (frac === 0n) return int.toString();
+  if (frac === 0n) {
+    return int.toString();
+  }
   const fracStr = frac.toString().padStart(9, "0").replace(/0+$/, "");
   return `${int.toString()}.${fracStr}`;
 };
@@ -40,7 +42,9 @@ const allocationToString = (num: bigint, den: bigint): string => {
   const scaled = (num * SCALE) / den; // floor
   const int = scaled / SCALE;
   const frac = scaled % SCALE;
-  if (frac === 0n) return int.toString();
+  if (frac === 0n) {
+    return int.toString();
+  }
   const fracStr = frac.toString().padStart(9, "0").replace(/0+$/, "");
   return `${int.toString()}.${fracStr}`;
 };
@@ -60,7 +64,9 @@ const defaultAPIFeesResponse: AirdropFeeServiceResponse = {
 
 export const toLamportsSOL = (value: string | number | bigint, solDecimals = 9): bigint => {
   const y = typeof value === "bigint" ? Number(value) : typeof value === "string" ? Number(value) : value;
-  if (!Number.isFinite(y) || y <= 0) return 0n;
+  if (!Number.isFinite(y) || y <= 0) {
+    return 0n;
+  }
   const scale = 10n ** BigInt(solDecimals);
   return multiplyBigIntByNumber(scale, y);
 };
@@ -70,8 +76,12 @@ export const applyFeeLogic = (baseLamports: bigint): bigint => {
     return MINIMUM_FEE_FALLBACK;
   }
   const raw = (baseLamports * FEE_ALLOCATION_FACTOR_FALLBACK_NUMERATOR) / FEE_ALLOCATION_FACTOR_FALLBACK_DENOMINATOR;
-  if (raw < MINIMUM_FEE_FALLBACK) return MINIMUM_FEE_FALLBACK;
-  if (raw > MAXIMUM_FEE_FALLBACK) return MAXIMUM_FEE_FALLBACK;
+  if (raw < MINIMUM_FEE_FALLBACK) {
+    return MINIMUM_FEE_FALLBACK;
+  }
+  if (raw > MAXIMUM_FEE_FALLBACK) {
+    return MAXIMUM_FEE_FALLBACK;
+  }
   return raw;
 };
 
@@ -94,8 +104,12 @@ export async function calculateAirdropFeeLamports(params: {
         const max = toLamportsSOL(data.claimFeeDynamic.maxPrice);
         const factor = Math.max(0, Math.min(1, parseFloat(data.claimFeeDynamic.allocationFactor)));
         const fee = multiplyBigIntByNumber(claimableLamports, factor);
-        if (fee < min) return min;
-        if (fee > max) return max;
+        if (fee < min) {
+          return min;
+        }
+        if (fee > max) {
+          return max;
+        }
         return fee;
       }
     }
@@ -123,14 +137,18 @@ export function calculateClaimableLamportsFromPrices(params: {
   solDecimals?: number; // default 9
 }): bigint {
   const { claimableAmount, tokenPriceUsd, solPriceUsd, tokenDecimals, solDecimals = 9 } = params;
-  if (tokenPriceUsd <= 0 || solPriceUsd <= 0) return 0n;
+  if (tokenPriceUsd <= 0 || solPriceUsd <= 0) {
+    return 0n;
+  }
 
   // Fixed-point scale uses tokenDecimals (capped) so precision matches token
   const scaleDigits = Math.min(18, Math.max(0, tokenDecimals));
   const SCALE = 10n ** BigInt(scaleDigits);
   const pScaled = multiplyBigIntByNumber(SCALE, tokenPriceUsd, scaleDigits);
   const sScaled = multiplyBigIntByNumber(SCALE, solPriceUsd, scaleDigits);
-  if (pScaled <= 0n || sScaled <= 0n) return 0n;
+  if (pScaled <= 0n || sScaled <= 0n) {
+    return 0n;
+  }
 
   const pow10 = (n: number) => 10n ** BigInt(n);
 
@@ -157,8 +175,12 @@ export function calculateDynamicFeeFromSolParams(params: {
   const maxLamports = toLamportsSOL(maxPrice, solDecimals);
   const factor = Math.max(0, Math.min(1, parseFloat(allocationFactor)));
   const raw = multiplyBigIntByNumber(claimableLamports, factor);
-  if (raw < minLamports) return minLamports;
-  if (raw > maxLamports) return maxLamports;
+  if (raw < minLamports) {
+    return minLamports;
+  }
+  if (raw > maxLamports) {
+    return maxLamports;
+  }
   return raw;
 }
 

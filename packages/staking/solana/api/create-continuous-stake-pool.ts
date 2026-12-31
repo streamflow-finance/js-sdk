@@ -2,8 +2,8 @@ import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { type PublicKey, type TransactionInstruction } from "@solana/web3.js";
 import { pk, type Invoker } from "@streamflow/common";
 
-import type { ContinuousStakePoolResult, CreateContinuousStakePoolParams, Env } from "./types.js";
 import { createClientFromEnv, findFreeStakePoolNonce, isStakePoolRef } from "./types.js";
+import type { ContinuousStakePoolResult, CreateContinuousStakePoolParams, Env } from "./types.js";
 
 /**
  * Each group comes from one client `prepare*` call and must be sent as a separate transaction.

@@ -1,7 +1,7 @@
 import { type Invoker } from "@streamflow/common";
 
-import type { Env, InstructionResult } from "./types.js";
 import { createClientFromEnv } from "./types.js";
+import type { Env, InstructionResult } from "./types.js";
 
 export interface IClawbackAirdropParams {
   distributorAddress: string;

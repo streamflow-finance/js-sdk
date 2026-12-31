@@ -7,22 +7,21 @@
  * 3. Basic usage of the SDK packages
  */
 
-// Import specific exports from each package
-import { SolanaStreamClient } from "@streamflow/stream";
 import { ICluster, ContractError } from "@streamflow/common";
-import { StreamflowDistributorSolana } from "@streamflow/distributor";
-import { SolanaStakingClient } from "@streamflow/staking";
-import { SolanaLaunchpadClient } from "@streamflow/launchpad";
 // Other entrypoints to test that the package.json is correct
 import { prepareTransaction } from "@streamflow/common";
-
-// Import IDL files to test import resolving
-import streamflowAlignedUnlocksIDL from "@streamflow/stream/solana/idl/streamflow_aligned_unlocks.json" assert { type: "json" };
-import merkleDistributorIDL from "@streamflow/distributor/solana/idl/merkle_distributor.json" assert { type: "json" };
+import { StreamflowDistributorSolana } from "@streamflow/distributor";
 import alignedDistributorIDL from "@streamflow/distributor/solana/idl/aligned_distributor.json" assert { type: "json" };
+import merkleDistributorIDL from "@streamflow/distributor/solana/idl/merkle_distributor.json" assert { type: "json" };
+import { SolanaLaunchpadClient } from "@streamflow/launchpad";
+import streamflowLaunchpadIDL from "@streamflow/launchpad/solana/idl/streamflow_launchpad.json" assert { type: "json" };
+import { SolanaStakingClient } from "@streamflow/staking";
 import rewardPoolIDL from "@streamflow/staking/solana/idl/reward_pool.json" assert { type: "json" };
 import stakePoolIDL from "@streamflow/staking/solana/idl/stake_pool.json" assert { type: "json" };
-import streamflowLaunchpadIDL from "@streamflow/launchpad/solana/idl/streamflow_launchpad.json" assert { type: "json" };
+// Import specific exports from each package
+import { SolanaStreamClient } from "@streamflow/stream";
+// Import IDL files to test import resolving
+import streamflowAlignedUnlocksIDL from "@streamflow/stream/solana/idl/streamflow_aligned_unlocks.json" assert { type: "json" };
 
 /**
  * Verify that we're running in the correct environment (ESM)

@@ -87,8 +87,8 @@
     "typecheck": "tsc --noEmit",
     "pack": "pnpm pack",
     "docs:build": "typedoc",
-    "lint": "eslint .",
-    "lint:fix": "eslint --fix .",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
     "test": "vitest run",
     "prepublishOnly": "pnpm run lint && pnpm run test && pnpm run build",
     "validate": "publint",
@@ -96,7 +96,6 @@
   },
   "gitHead": "a37306eba0e762af096db642fa22f07194014cfd",
   "devDependencies": {
-    "@streamflow/eslint-config": "workspace:*",
     "@types/bn.js": "5.1.1",
     "typescript": "^5.6.3"
   },

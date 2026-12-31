@@ -2,8 +2,8 @@ import { PublicKey } from "@solana/web3.js";
 import { type Invoker } from "@streamflow/common";
 
 import type { ICreateStreamData } from "../types.js";
-import type { CreateInstructionResult, Env, NativeOptions } from "./types.js";
 import { createClientFromEnv } from "./types.js";
+import type { CreateInstructionResult, Env, NativeOptions } from "./types.js";
 
 /** Builds create instructions, including ATA setup, for one stream. Data with the price fields goes to the aligned program. */
 export async function create(

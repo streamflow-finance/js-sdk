@@ -1,5 +1,5 @@
-import { ICluster } from "@streamflow/common";
 import { PublicKey } from "@solana/web3.js";
+import { ICluster } from "@streamflow/common";
 import BN from "bn.js";
 
 export const FEE_PRECISION_FACTOR = 10_000;

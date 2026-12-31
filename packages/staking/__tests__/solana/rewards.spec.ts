@@ -1,15 +1,14 @@
-import { getBN } from "@streamflow/common";
 import { PublicKey } from "@solana/web3.js";
-// eslint-disable-next-line no-restricted-imports
+import { getBN } from "@streamflow/common";
 import BN from "bn.js";
 import { describe, expect, test } from "vitest";
 
+import { SCALE_PRECISION_FACTOR_BN } from "../../solana/constants.js";
 import {
   RewardEntryAccumulator,
   calculateRewardAmountFromRate,
   calculateRewardRateFromAmount,
 } from "../../solana/lib/rewards.js";
-import { SCALE_PRECISION_FACTOR_BN } from "../../solana/constants.js";
 
 const populateRewardEntry = (
   effectiveStakedAmount?: BN,
