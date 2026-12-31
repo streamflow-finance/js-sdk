@@ -1,7 +1,26 @@
 {
   "name": "@streamflow/launchpad",
   "version": "13.5.0",
-  "description": "JavaScript SDK to interact with Streamflow Launchpad protocol.",
+  "description": "Launch tokens with dynamic vesting on Solana (Streamflow Launchpad protocol).",
+  "keywords": [
+    "solana",
+    "blockchain",
+    "streamflow",
+    "launchpad",
+    "token-launch",
+    "fair-launch",
+    "fundraising",
+    "dynamic-vesting"
+  ],
+  "license": "AGPL-3.0-or-later",
+  "author": {
+    "name": "Streamflow Finance",
+    "email": "support@streamflow.finance",
+    "url": "https://streamflow.finance"
+  },
+  "bugs": {
+    "url": "https://github.com/streamflow-finance/js-sdk/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/streamflow-finance/js-sdk.git",

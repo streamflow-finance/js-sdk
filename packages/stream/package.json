@@ -1,7 +1,30 @@
 {
   "name": "@streamflow/stream",
   "version": "13.5.0",
-  "description": "JavaScript SDK to interact with Streamflow protocol.",
+  "description": "Create token locks and vesting streams on Solana (Streamflow protocol).",
+  "keywords": [
+    "solana",
+    "blockchain",
+    "streamflow",
+    "token-lock",
+    "token-locking",
+    "escrow",
+    "vesting",
+    "vesting-schedule",
+    "streaming-payments",
+    "money-streaming",
+    "spl",
+    "spl-token"
+  ],
+  "license": "AGPL-3.0-or-later",
+  "author": {
+    "name": "Streamflow Finance",
+    "email": "support@streamflow.finance",
+    "url": "https://streamflow.finance"
+  },
+  "bugs": {
+    "url": "https://github.com/streamflow-finance/js-sdk/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/streamflow-finance/js-sdk.git",

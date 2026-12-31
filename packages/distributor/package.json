@@ -1,7 +1,26 @@
 {
   "name": "@streamflow/distributor",
   "version": "13.5.0",
-  "description": "JavaScript SDK to interact with Streamflow Airdrop protocol.",
+  "description": "Create merkle airdrops and let recipients claim on Solana (Streamflow Airdrop protocol).",
+  "keywords": [
+    "solana",
+    "blockchain",
+    "streamflow",
+    "airdrop",
+    "merkle-distributor",
+    "merkle-tree",
+    "token-distribution",
+    "claim"
+  ],
+  "license": "AGPL-3.0-or-later",
+  "author": {
+    "name": "Streamflow Finance",
+    "email": "support@streamflow.finance",
+    "url": "https://streamflow.finance"
+  },
+  "bugs": {
+    "url": "https://github.com/streamflow-finance/js-sdk/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/streamflow-finance/js-sdk.git",

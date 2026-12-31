@@ -1,7 +1,27 @@
 {
   "name": "@streamflow/staking",
   "version": "13.5.0",
-  "description": "JavaScript SDK to interact with Streamflow Staking protocol.",
+  "description": "Create staking pools and reward pools on Solana (Streamflow Staking protocol).",
+  "keywords": [
+    "solana",
+    "blockchain",
+    "streamflow",
+    "staking",
+    "staking-pool",
+    "rewards",
+    "reward-pool",
+    "defi",
+    "yield"
+  ],
+  "license": "AGPL-3.0-or-later",
+  "author": {
+    "name": "Streamflow Finance",
+    "email": "support@streamflow.finance",
+    "url": "https://streamflow.finance"
+  },
+  "bugs": {
+    "url": "https://github.com/streamflow-finance/js-sdk/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/streamflow-finance/js-sdk.git",
