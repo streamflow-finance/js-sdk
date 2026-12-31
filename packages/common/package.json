@@ -1,7 +1,25 @@
 {
   "name": "@streamflow/common",
   "version": "13.5.0",
-  "description": "Common utilities and types used by streamflow packages.",
+  "description": "Shared types and utilities for the Streamflow Solana SDKs.",
+  "keywords": [
+    "solana",
+    "blockchain",
+    "streamflow",
+    "utilities",
+    "types",
+    "spl-token",
+    "bn.js"
+  ],
+  "license": "AGPL-3.0-or-later",
+  "author": {
+    "name": "Streamflow Finance",
+    "email": "support@streamflow.finance",
+    "url": "https://streamflow.finance"
+  },
+  "bugs": {
+    "url": "https://github.com/streamflow-finance/js-sdk/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/streamflow-finance/js-sdk.git",

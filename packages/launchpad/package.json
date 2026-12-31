@@ -1,7 +1,27 @@
 {
   "name": "@streamflow/launchpad",
   "version": "13.5.0",
-  "description": "JavaScript SDK to interact with Streamflow Launchpad protocol.",
+  "description": "Run a fixed-price token sale on Solana: deposits in the quote token, capped allocations, and time-vested claims (Streamflow Launchpad protocol).",
+  "keywords": [
+    "solana",
+    "blockchain",
+    "streamflow",
+    "launchpad",
+    "token-sale",
+    "ido",
+    "fundraising",
+    "allocation",
+    "vesting"
+  ],
+  "license": "AGPL-3.0-or-later",
+  "author": {
+    "name": "Streamflow Finance",
+    "email": "support@streamflow.finance",
+    "url": "https://streamflow.finance"
+  },
+  "bugs": {
+    "url": "https://github.com/streamflow-finance/js-sdk/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/streamflow-finance/js-sdk.git",
