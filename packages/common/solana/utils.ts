@@ -506,7 +506,7 @@ export async function generateCreateAtaBatchTx(
   paramsBatch = await enrichAtaParams(connection, paramsBatch);
   const ixs: TransactionInstruction[] = await Promise.all(
     paramsBatch.map(async ({ mint, owner, programId }) => {
-      return createAssociatedTokenAccountInstruction(payer, await ata(mint, owner), owner, mint, programId);
+      return createAssociatedTokenAccountInstruction(payer, await ata(mint, owner, programId), owner, mint, programId);
     }),
   );
   const { value: hash, context } = await connection.getLatestBlockhashAndContext({ commitment });
