@@ -143,13 +143,17 @@ export async function calculateAmountWithTransferFees(
   const transferFeeBasisPoints = BigInt(transferFee.transferFeeBasisPoints);
   let feeCharged = BigInt(0);
 
-  if (transferFeeBasisPoints !== BigInt(0)) {
-    const numerator = transferAmount * ONE_IN_BASIS_POINTS;
+  if (transferFeeBasisPoints !== BigInt(0) && transferAmount > BigInt(0)) {
     const denominator = ONE_IN_BASIS_POINTS - transferFeeBasisPoints;
-    const rawPreFeeAmount = divCeilN(numerator, denominator);
-    const fee = rawPreFeeAmount - transferAmount;
-    transferAmount = rawPreFeeAmount;
+    // A 100% fee has no finite pre-fee amount, so only the maximum fee bounds it.
+    const fee =
+      denominator === BigInt(0)
+        ? transferFee.maximumFee
+        : divCeilN(transferAmount * ONE_IN_BASIS_POINTS, denominator) - transferAmount;
+
     feeCharged = fee > transferFee.maximumFee ? transferFee.maximumFee : fee;
+    // Add the capped fee, otherwise the recipient gets more than the requested amount.
+    transferAmount += feeCharged;
   }
 
   return { transferAmount, feeCharged };
